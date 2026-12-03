@@ -37,8 +37,8 @@ public class RecurrentEventService(
       var (newEvent, eventDetails, profileRecurrentEvent) = await CreateRecurrentEvent(ev, creatorProfile, [], newEventDto.Description, session);
 
       return new RetrieveRecurrentEventResponseDto(
-        newEvent, 
-        eventDetails, 
+        newEvent,
+        eventDetails,
         profileEventDtos: [
           new RetrieveProfileEventResponseDto {
             ProfileId = profileRecurrentEvent.ProfileId.ToString(),
@@ -90,8 +90,8 @@ public class RecurrentEventService(
 
   private async Task<RetrieveEventResponseDto?> CheckIfDetachedInstance(RetrieveRecurrenceInstanceDetailsRequestDto retrieveDto) {
     var filter = Builders<Event>.Filter.And(
-        Builders<Event>.Filter.Eq(e => e.MasterEventId, new ObjectId(retrieveDto.MasterEventId)),
-        Builders<Event>.Filter.Eq(e => e.RecurrencyInstanceId, retrieveDto.RecurrencyInstanceId)
+			Builders<Event>.Filter.Eq(e => e.MasterEventId, new ObjectId(retrieveDto.MasterEventId)),
+			Builders<Event>.Filter.Eq(e => e.RecurrencyInstanceId, retrieveDto.RecurrencyInstanceId)
     );
 
     var ev = await dbService.RetrieveOrNullAsync(CollectionName.Events, filter);

@@ -7,31 +7,31 @@ namespace Core.Services.Util;
 
 public static class ExceptionService
 {
-    public static IActionResult GetErrorResult(Exception e)
-    {
-        return e switch
-        {
-            UnauthorizedAccessException unauthorizedEx => new UnauthorizedObjectResult(
-                unauthorizedEx.Message
-            ),
+	public static IActionResult GetErrorResult(Exception e)
+	{
+		return e switch
+		{
+			UnauthorizedAccessException unauthorizedEx => new UnauthorizedObjectResult(
+				unauthorizedEx.Message
+			),
 
-            InvalidOperationException invalidOperationException => new BadRequestObjectResult(
-                invalidOperationException.Message
-            ),
+			InvalidOperationException invalidOperationException => new BadRequestObjectResult(
+				invalidOperationException.Message
+			),
 
-            ObjectDeletedException => new NoContentResult(),
-            
-            KeyNotFoundException keyNotFoundEx => new NotFoundObjectResult(
-                keyNotFoundEx.Message
-            ),
-            ArgumentException argumentException => new BadRequestObjectResult(
-                "Input error: " + argumentException.Message
-            ),
-            JsonException jsonException => new BadRequestObjectResult(
-                "Body malformed: " + jsonException.Message
-            ),
-            ThreadInterruptedException => new StatusCodeResult(StatusCodes.Status504GatewayTimeout),
-            _ => new StatusCodeResult(StatusCodes.Status500InternalServerError),
-        };
-    }
+			ObjectDeletedException => new NoContentResult(),
+
+			KeyNotFoundException keyNotFoundEx => new NotFoundObjectResult(
+				keyNotFoundEx.Message
+			),
+			ArgumentException argumentException => new BadRequestObjectResult(
+				"Input error: " + argumentException.Message
+			),
+			JsonException jsonException => new BadRequestObjectResult(
+				"Body malformed: " + jsonException.Message
+			),
+			ThreadInterruptedException => new StatusCodeResult(StatusCodes.Status504GatewayTimeout),
+			_ => new StatusCodeResult(StatusCodes.Status500InternalServerError),
+		};
+	}
 }

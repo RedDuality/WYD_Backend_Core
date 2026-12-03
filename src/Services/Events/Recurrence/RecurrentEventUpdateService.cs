@@ -31,10 +31,7 @@ public class RecurrentEventUpdateService(
 
     updateDto.Validate();
 
-    if(updateDto.IsGeneratedInstance())
-      return await CreateDetachedInstance(updateDto, profile);
-    else
-      return await UpdateDetachedInstance(updateDto, profile);
+    return updateDto.IsGeneratedInstance() ? await CreateDetachedInstance(updateDto, profile) : await UpdateDetachedInstance(updateDto, profile);
   }
 
   private async Task<RetrieveEventResponseDto> CreateDetachedInstance(UpdateRecurrentEventRequestDto updateDto, Profile profile) {

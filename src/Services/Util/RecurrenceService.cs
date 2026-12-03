@@ -1,5 +1,5 @@
 using System.Globalization;
-using Amazon.S3.Model;
+using Core.Model.Base;
 using Core.Model.Events.Recurrence;
 using Core.Model.Util.Extensions;
 using Ical.Net.CalendarComponents;
@@ -9,247 +9,208 @@ using MongoDB.Bson;
 namespace Core.Services.Util;
 
 public class RecurrenceService() {
-  public static IEnumerable<DateTimeOffset> GetOccurrences(
-    string recurrenceRule,
-    DateTimeOffset startTime,
-    DateTimeOffset? recurrenceEnd,
-    TimeZoneInfo tz,
-    Duration singleEventDuration,
-    DateTimeOffset windowStart,
-    DateTimeOffset windowEnd) {
-    // Cap the upper bound at the series' own recurrence end, if defined.
-    var effectiveEnd = recurrenceEnd.HasValue && recurrenceEnd.Value < windowEnd
-        ? recurrenceEnd.Value
-        : windowEnd;
+	#region utils
 
-    // Ical.Net works in local DateTime; convert from UTC using the event time zone.
-    var dtStartLocal = TimeZoneInfo.ConvertTime(startTime, tz).DateTime;
-    var searchStartLocal = TimeZoneInfo.ConvertTime(windowStart, tz).DateTime;
-    var searchEndLocal = TimeZoneInfo.ConvertTime(effectiveEnd, tz).DateTime;
+	private static Ical.Net.Calendar CreateCalendar(BaseRecurrentOccurrence master) {
+		var tz = master.TimeZone;
 
-    var calEvent = new CalendarEvent {
-      DtStart = new CalDateTime(dtStartLocal, tz.Id),
-      Duration = singleEventDuration,
-      RecurrenceRule = new(recurrenceRule)
-    };
+		return new Ical.Net.Calendar {
+			Events =
+			{
+				new CalendarEvent {
+					DtStart = master.StartTime.ToCalDate(tz),
+					Duration = Duration.FromTimeSpanExact(master.Duration),
+					RecurrenceRule = new(master.RecurrenceRule)
+				}
+			}
+		};
+	}
 
+	// ????
+	private static DateTimeOffset ToUtcDateTimeOffset(DateTime occurrenceLocal, TimeZoneInfo tz) {
+		var localDt = DateTime.SpecifyKind(occurrenceLocal, DateTimeKind.Unspecified);
+		return new DateTimeOffset(localDt, tz.GetUtcOffset(localDt)).ToUniversalTime();
+	}
 
-    var calendar = new Ical.Net.Calendar();
-    calendar.Events.Add(calEvent);
+	public static IEnumerable<DateTimeOffset> GetOccurrences(
+		BaseRecurrentOccurrence master,
+		DateTimeOffset windowStart,
+		DateTimeOffset windowEnd) {
+		var tz = master.TimeZone;
+		var calendar = CreateCalendar(master);
 
+		var effectiveEnd = master.RecurrenceEnd < windowEnd ? master.RecurrenceEnd : windowEnd;
 
-    return calendar
-      .GetOccurrences(new CalDateTime(searchStartLocal, tz.Id))
-      .Where(o => o.Period.StartTime.Value <= searchEndLocal)
-      .Select(o => {
-        var localDt = o.Period.StartTime.Value;
-        var offset = tz.GetUtcOffset(localDt);
-        return new DateTimeOffset(
-          DateTime.SpecifyKind(localDt, DateTimeKind.Unspecified), offset)
-          .ToUniversalTime();
-      });
-  }
+		return calendar
+			.GetOccurrences(windowStart.ToCalDate(tz))
+			.Where(o => o.Period.StartTime.Value <= effectiveEnd.ToLocalUnspecified(tz))
+			.Select(o => ToUtcDateTimeOffset(o.Period.StartTime.Value, tz));
+	}
 
+	private static DateTimeOffset GetCorrespondingGeneratedStartTime(
+		RecurrentEvent master,
+		DateTimeOffset presumedStartTime) {
+		var tz = master.TimeZone;
+		var calendar = CreateCalendar(master);
 
+		var occurrence = calendar
+			.GetOccurrences(master.StartTime.ToCalDate(tz))
+			.FirstOrDefault(o => o.Period.StartTime!.Value >= presumedStartTime.ToLocalUnspecified(tz))
+			?? throw new ArgumentException("The provided InstanceEventId is not a valid occurrence of this series.");
 
-  #region rule
-  public static string GetValidRule(string rule) {
-    var normalizedRule = rule.Trim();
-    const string prefix = "RRULE:";
+		return ToUtcDateTimeOffset(occurrence.Period.StartTime.Value, tz);
+	}
 
-    if (normalizedRule.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-      normalizedRule = normalizedRule[prefix.Length..];
-
-    if (IsValidRRule(normalizedRule))
-      return normalizedRule;
-
-    throw new ArgumentException($"Invalid recurrence rule: '{normalizedRule}'.");
-  }
-
-  private static bool IsValidRRule(string rule) {
-    if (string.IsNullOrWhiteSpace(rule)) return false;
-    try {
-      var _ = new RecurrencePattern(rule);
-      return true;
-    }
-    catch {
-      return false;
-    }
-  }
+	#endregion
 
 
-  public static DateTimeOffset ExtractRecurrenceEnd(string recurrenceRule, TimeZoneInfo tz) {
-    var pattern = new RecurrencePattern(recurrenceRule);
+	#region rule
+	private static bool IsValidRRule(string rule) {
+		if (string.IsNullOrWhiteSpace(rule)) return false;
+		try {
+			var _ = new RecurrencePattern(rule);
+		} catch {
+			return false;
+		}
+		return true;
+	}
 
-    if (pattern.Until == null)
-      return new DateTime(9999, 12, 31, 23, 59, 59, DateTimeKind.Utc);
+	public static string GetValidRule(string rule) {
+		var normalizedRule = rule.Trim();
+		const string prefix = "RRULE:";
 
-    var dt = pattern.Until.Value;
+		if (normalizedRule.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+			normalizedRule = normalizedRule[prefix.Length..];
 
-    var offset = tz.GetUtcOffset(dt);
-    var dto = new DateTimeOffset(DateTime.SpecifyKind(dt, DateTimeKind.Unspecified), offset);
+		if (IsValidRRule(normalizedRule))
+			return normalizedRule;
 
-    return dto.ToUniversalTime();
-  }
-
-  /// <summary>
-  /// Returns a new recurrence rule string that is identical to <paramref name="recurrenceRule"/>
-  /// except that any existing UNTIL/COUNT clause is replaced by an UNTIL set to one second
-  /// before <paramref name="cutoff"/>. The cutoff occurrence itself therefore belongs to the
-  /// new master, not to the old one.
-  /// </summary>
-  public static string TruncateRuleUntil(string recurrenceRule, DateTimeOffset cutoff) {
-    var untilStr = cutoff.ToUniversalTime().ToString("yyyyMMddTHHmmssZ");
-
-    var parts = recurrenceRule
-      .Split(';')
-      .Where(p => !p.StartsWith("UNTIL=", StringComparison.OrdinalIgnoreCase)
-                && !p.StartsWith("COUNT=", StringComparison.OrdinalIgnoreCase))
-      .ToList();
-
-    parts.Add($"UNTIL={untilStr}");
-
-    return string.Join(";", parts);
-  }
-
-  #endregion
-
-  #region recurrencyId
-
-  public static string FormatInstanceId(DateTimeOffset occurrence)
-    => occurrence.ToUniversalTime().TruncateToSeconds().ToString("yyyyMMddTHHmmssZ");
+		throw new ArgumentException($"Invalid recurrence rule: '{normalizedRule}'.");
+	}
 
 
-  public static bool CheckRecurrencyIdIsValid(ObjectId masterId, string recurrenceRule, string recurrencyId) {
-    // TODO
-    return false;
-  }
+	public static DateTimeOffset ExtractRecurrenceEnd(string recurrenceRule, TimeZoneInfo tz) {
+		var pattern = new RecurrencePattern(recurrenceRule);
 
-  /// <summary>
-  /// Verifies if a compound ID represents a valid occurrence in the master's sequence.
-  /// Returns the extracted date part (RecurrencyInstanceId) if valid.
-  /// </summary>
-  public static DateTimeOffset CheckRecurrencyId(
-    string masterRecurrenceRule,
-    DateTimeOffset masterStartTime,
-    DateTimeOffset masterEndTime,
-    DateTimeOffset masterRecurrenceEnd,
-    TimeZoneInfo timeZone,
-    string compoundId
-  ) {
-    DateTimeOffset originalDate;
+		if (pattern.Until == null)
+			return new DateTime(9999, 12, 31, 23, 59, 59, DateTimeKind.Utc);
 
-    try {
-      var parts = compoundId.Split('_');
-      if (parts.Length < 2) throw new Exception();
+		var dt = pattern.Until.Value;
 
-      originalDate = DateTimeOffset.ParseExact(parts.Last(), "yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal).TruncateToSeconds();
-      TimeSpan masterDuration = masterEndTime - masterStartTime;
+		var offset = tz.GetUtcOffset(dt);
+		var dto = new DateTimeOffset(DateTime.SpecifyKind(dt, DateTimeKind.Unspecified), offset);
 
-      // Check if this specific occurrence exists in the rule
-      // We use a 1-second window to check for the exact start time
-      var occurenceExists = GetOccurrences(
-        masterRecurrenceRule,
-        masterStartTime,
-        masterRecurrenceEnd,
-        timeZone,
-        Duration.FromTimeSpanExact(masterDuration),
-        originalDate,
-        originalDate.AddSeconds(1)
-      ).Any(o => o.Equals(originalDate));
+		return dto.ToUniversalTime();
+	}
 
-      if (!occurenceExists) throw new Exception();
-    }
-    catch {
-      throw new ArgumentException("The provided InstanceEventId is not a valid occurrence of this series.");
-    }
+	/// <summary>
+	/// Returns a new recurrence rule string that is identical to <paramref name="recurrenceRule"/>
+	/// except that any existing UNTIL/COUNT clause is replaced by an UNTIL set to one second
+	/// before <paramref name="cutoff"/>. The cutoff occurrence itself therefore belongs to the
+	/// new master, not to the old one.
+	/// </summary>
+	public static string TruncateRuleUntil(string recurrenceRule, DateTimeOffset cutoff) {
+		var untilStr = cutoff.ToUniversalTime().ToString("yyyyMMddTHHmmssZ");
 
-    return originalDate;
-  }
+		var parts = recurrenceRule
+			.Split(';')
+			.Where(p => !p.StartsWith("UNTIL=", StringComparison.OrdinalIgnoreCase)
+							 && !p.StartsWith("COUNT=", StringComparison.OrdinalIgnoreCase))
+			.ToList();
+
+		parts.Add($"UNTIL={untilStr}");
+
+		return string.Join(";", parts);
+	}
+
+	#endregion
+
+	#region recurrencyId
+
+	public static string FormatInstanceId(DateTimeOffset occurrence)
+		=> occurrence.ToUniversalTime().TruncateToSeconds().ToString("yyyyMMddTHHmmssZ");
 
 
-  public static DateTimeOffset ValidateRecurrencyId(
-    RecurrentEvent master,
-    string compoundId
-  ) {
-    const string errorMessage = "The provided InstanceEventId is not a valid occurrence of this series.";
+	public static bool CheckRecurrencyIdIsValid(ObjectId masterId, string recurrenceRule, string recurrencyId) {
+		// TODO
+		return false;
+	}
 
-    var parts = compoundId.Split('_');
+	/// <summary>
+	/// Verifies if a compound ID represents a valid occurrence in the master's sequence.
+	/// Returns the extracted date part (RecurrencyInstanceId) if valid.
+	/// </summary>
+	public static DateTimeOffset CheckRecurrencyId(RecurrentEvent master, string compoundId) {
+		DateTimeOffset declaredDate;
 
-    if (parts.Length < 2)
-      throw new ArgumentException(errorMessage);
+		try {
+			var parts = compoundId.Split('_');
+			if (parts.Length < 2) throw new Exception();
 
-    DateTimeOffset presumedStartTime;
+			declaredDate = DateTimeOffset.ParseExact(parts.Last(), "yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal).TruncateToSeconds();
 
-    try {
-      presumedStartTime = DateTimeOffset.ParseExact(parts.Last(), "yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
-    }
-    catch (FormatException ex) {
-      throw new ArgumentException(errorMessage, nameof(compoundId), ex);
-    }
-  
-    var occurrenceDate = GetCorrespondingGeneratedStartTime(master, presumedStartTime);
+			// Check if this specific occurrence exists in the rule
+			// We use a 1-second window to check for the exact start time
+			var occurenceExists = GetOccurrences(master, declaredDate, declaredDate.AddSeconds(1)).Any(o => o.Equals(declaredDate));
 
-    if (occurrenceDate != presumedStartTime)
-      throw new ArgumentException(errorMessage);
+			if (!occurenceExists) throw new Exception();
+		} catch {
+			throw new ArgumentException("The provided InstanceEventId is not a valid occurrence of this series.");
+		}
+		return declaredDate;
+	}
 
-    return presumedStartTime;
-  }
 
-  static private DateTimeOffset GetCorrespondingGeneratedStartTime(
-    RecurrentEvent master,
-    DateTimeOffset presumedStartTime) {
-    var tz = master.TimeZone;
-    var localStart = TimeZoneInfo.ConvertTime(master.StartTime, tz).DateTime;
-    var localTarget = TimeZoneInfo.ConvertTime(presumedStartTime, tz).DateTime;
+	public static DateTimeOffset ValidateRecurrencyId(RecurrentEvent master, string compoundId) {
+		const string errorMessage = "The provided InstanceEventId is not a valid occurrence of this series.";
 
-    var calendar = new Ical.Net.Calendar {
-      Events = {
-        new CalendarEvent {
-          DtStart = new CalDateTime(localStart, tz.Id),
-          Duration = Duration.FromTimeSpanExact(master.EndTime - master.StartTime),
-          RecurrenceRule = new(master.RecurrenceRule)
-        }
-      }
-    };
+		var parts = compoundId.Split('_');
 
-    var occurrence = calendar
-      .GetOccurrences(new CalDateTime(localTarget, tz.Id))
-      .FirstOrDefault(o => o.Period.StartTime!.Value >= localTarget) 
-      ?? throw new ArgumentException("The provided InstanceEventId is not a valid occurrence of this series.");
+		if (parts.Length < 2)
+			throw new ArgumentException(errorMessage);
 
-    return new DateTimeOffset(
-      TimeZoneInfo.ConvertTimeToUtc(occurrence.Period.StartTime.Value, tz), 
-      TimeSpan.Zero
-    );
-  }
+		DateTimeOffset presumedStartTime;
 
-  /// <summary>
-  /// Given an old occurrence time (from a detached instance's recurrencyId),
-  /// finds the nearest occurrence in the new recurrence series and returns
-  /// its formatted instance id, or null if none is found within the search window.
-  /// </summary>
-  public static string? FindCorrespondingInstanceId(
-    string newRecurrenceRule,
-    DateTimeOffset newSeriesStart,
-    DateTimeOffset? newRecurrenceEnd,
-    TimeZoneInfo tz,
-    Duration singleEventDuration,
-    DateTimeOffset originalOccurrenceTime,
-    int searchWindowDays = 14) {
+		try {
+			presumedStartTime = DateTimeOffset.ParseExact(parts.Last(), "yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
+		} catch (FormatException ex) {
+			throw new ArgumentException(errorMessage, nameof(compoundId), ex);
+		}
 
-    var windowStart = originalOccurrenceTime.AddDays(-searchWindowDays);
-    var windowEnd = originalOccurrenceTime.AddDays(searchWindowDays);
+		var occurrenceDate = GetCorrespondingGeneratedStartTime(master, presumedStartTime);
 
-    var closest = GetOccurrences(
-        newRecurrenceRule, newSeriesStart, newRecurrenceEnd,
-        tz, singleEventDuration, windowStart, windowEnd)
-      .OrderBy(o => Math.Abs((o - originalOccurrenceTime).Ticks))
-      .Cast<DateTimeOffset?>()
-      .FirstOrDefault();
+		if (occurrenceDate != presumedStartTime)
+			throw new ArgumentException(errorMessage);
 
-    return closest.HasValue ? FormatInstanceId(closest.Value) : null;
-  }
-  #endregion
+		return presumedStartTime;
+	}
+
+	/// <summary>
+	/// Given an old occurrence time (from a detached instance's recurrencyId),
+	/// finds the nearest occurrence in the new recurrence series and returns
+	/// its formatted instance id, or null if none is found within the search window.
+	/// </summary>
+	public static string? FindCorrespondingInstanceId(
+		string newRecurrenceRule,
+		DateTimeOffset newSeriesStart,
+		DateTimeOffset? newRecurrenceEnd,
+		TimeZoneInfo tz,
+		Duration singleEventDuration,
+		DateTimeOffset originalOccurrenceTime,
+		int searchWindowDays = 14) {
+
+		var windowStart = originalOccurrenceTime.AddDays(-searchWindowDays);
+		var windowEnd = originalOccurrenceTime.AddDays(searchWindowDays);
+
+		var closest = GetOccurrences(
+				newRecurrenceRule, newSeriesStart, newRecurrenceEnd,
+				tz, singleEventDuration, windowStart, windowEnd)
+			.OrderBy(o => Math.Abs((o - originalOccurrenceTime).Ticks))
+			.Cast<DateTimeOffset?>()
+			.FirstOrDefault();
+
+		return closest.HasValue ? FormatInstanceId(closest.Value) : null;
+	}
+	#endregion
 
 }

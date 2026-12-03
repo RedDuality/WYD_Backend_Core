@@ -1,13 +1,13 @@
+using Core.Model.Base;
 using Core.Model.Util.Extensions;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 
 namespace Core.Model.Events;
 
-public class Event : BaseEvent {
-  public Event(string title, DateTimeOffset startTime, DateTimeOffset endTime) : base(title, startTime) {
-    EndTime = endTime;
-  }
+public class Event : BaseOccurrence {
+
+	// --- BaseOccurrence implementation ---
 
   private DateTimeOffset _endTime;
 
@@ -18,16 +18,21 @@ public class Event : BaseEvent {
       if (value < StartTime.AddMinutes(5))
         throw new ArgumentException("Event must be at least 5 minutes long", nameof(value));
 
-      _endTime = value.TruncateToSeconds();
+      _endTime = value.ToUniversalTime().TruncateToSeconds();
     }
   }
 
   public override TimeSpan Duration {
-    get => EndTime - StartTime; 
+    get => EndTime - StartTime;
     set {
       EndTime = StartTime.Add(value);
     }
   }
+
+	// --- Wyd related fields ---
+
+	[BsonElement("title")]
+	public string Title { get; set; }
 
   [BsonElement("TotalProfiles")]
   [BsonIgnoreIfDefault]
@@ -65,4 +70,10 @@ public class Event : BaseEvent {
   [BsonIgnoreIfNull]
   public string? ExternalMasterEventId { get; set; }
 
+	// --- Methods ---
+
+	public Event(string title, DateTimeOffset startTime, DateTimeOffset endTime) : base(startTime) {
+		Title = title;
+    EndTime = endTime;
+  }
 }
