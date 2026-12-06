@@ -5,6 +5,7 @@ using Core.Model.Profiles;
 using Core.Model.Events;
 using Core.DTO.EventAPI;
 using Core.Services.Events.Instances;
+using Core.Model.Base;
 
 
 namespace Core.Services.Profiles;
@@ -13,7 +14,7 @@ public class ProfileEventService(MongoDbService dbService, EventProfileService e
 {
     private readonly CollectionName profileEventCollection = CollectionName.ProfileEvents;
 
-    public async Task<ProfileEvent> CreateProfileEventAsync(BaseEvent ev, ObjectId profileId, IClientSessionHandle session, bool confirmed = true, EventRole role = EventRole.Partecipant)
+    public async Task<ProfileEvent> CreateProfileEventAsync(BaseOccurrence ev, ObjectId profileId, IClientSessionHandle session, bool confirmed = true, EventRole role = EventRole.Partecipant)
     {
         ProfileEvent profileEvent = new(
                 ev,

@@ -1,11 +1,10 @@
 using Core.Model.Base;
-using Core.Model.Events;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 
 namespace Core.Model.Profiles;
 
-public class ProfileEvent(BaseEvent ev, ObjectId profileId) : BaseDateEntity
+public class ProfileEvent(BaseOccurrence ev, ObjectId profileId) : BaseDateEntity
 {
     [BsonElement("eventId")]
     public ObjectId EventId { get; set; } = ev.Id;

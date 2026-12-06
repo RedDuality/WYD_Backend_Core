@@ -4,17 +4,11 @@ using MongoDB.Bson.Serialization.Attributes;
 
 namespace Core.Model.Events.Recurrence;
 
-public class RecurrentEvent(
-	string title,
-	DateTimeOffset startTime,
-	TimeSpan duration,
-	TimeZoneInfo timeZone,
-	string recurrenceRule
-	) : BaseRecurrentOccurrence(startTime, duration, timeZone, recurrenceRule) {
+public class RecurrentEvent : BaseRecurrentOccurrence{
 	// --- Wyd related fields ---
 
 	[BsonElement("title")]
-	public string Title { get; set; } = title;
+	public string Title { get; set; }
 
 	// --- imported values ---
 
@@ -25,4 +19,22 @@ public class RecurrentEvent(
 	[BsonElement("importedId")]
 	[BsonIgnoreIfNull]
 	public string? ExternalEventId { get; set; }
+
+	public RecurrentEvent(
+		string title,
+		DateTimeOffset startTime,
+		TimeSpan duration,
+		TimeZoneInfo timeZone,
+		string recurrenceRule) : base(startTime, duration, timeZone, recurrenceRule) {
+		Title = title;
+	}
+
+	public RecurrentEvent(
+		string title,
+		DateTimeOffset startTime,
+		DateTimeOffset endTime,
+		TimeZoneInfo timeZone,
+		string recurrenceRule) : base(startTime, endTime, timeZone, recurrenceRule) {
+		Title = title;
+	}
 }

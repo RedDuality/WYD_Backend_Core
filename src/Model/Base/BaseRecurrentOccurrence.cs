@@ -60,4 +60,21 @@ public class BaseRecurrentOccurrence : BaseOccurrence
 		RecurrenceEnd = recurrenceEnd;
 		Duration = duration;
 	}
+
+	public BaseRecurrentOccurrence(
+		DateTimeOffset startTime,
+		DateTimeOffset endTime,
+		TimeZoneInfo timeZone,
+		string recurrenceRule
+	) : base(startTime)
+	{
+		var validRule = RecurrenceService.GetValidRule(recurrenceRule);
+
+		var recurrenceEnd = RecurrenceService.ExtractRecurrenceEnd(validRule, timeZone);
+
+		TimeZone = timeZone;
+		RecurrenceRule = validRule;
+		RecurrenceEnd = recurrenceEnd;
+		EndTime = endTime;
+	}
 }

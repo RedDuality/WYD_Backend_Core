@@ -16,5 +16,9 @@ public static class DateTimeOffsetExtension {
 		public DateTime ToLocalUnspecified(TimeZoneInfo tz) {
 			return DateTime.SpecifyKind(TimeZoneInfo.ConvertTime(value, tz).DateTime, DateTimeKind.Unspecified);
   	}
+
+		public string FormatToSequenceInstanceId() {
+			return value.ToUniversalTime().TruncateToSeconds().ToString("yyyyMMddTHHmmssZ");
+		}
 	}
 }

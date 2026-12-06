@@ -258,7 +258,7 @@ public class RecurrenceServiceTests
         var windowEnd = new DateTimeOffset(2024, 3, 6, 0, 0, 0, TimeSpan.Zero);
         var duration = Duration.FromHours(1);
 
-        var occurrences = RecurrenceService.GetOccurrences(
+        var occurrences = RecurrenceService.GetOccurrencesStartTimes(
             "FREQ=DAILY",
             start,
             null,
@@ -281,7 +281,7 @@ public class RecurrenceServiceTests
         var windowStart = new DateTimeOffset(2024, 3, 1, 0, 0, 0, TimeSpan.Zero);
         var windowEnd = new DateTimeOffset(2024, 3, 31, 23, 59, 59, TimeSpan.Zero);
 
-        var occurrences = RecurrenceService.GetOccurrences(
+        var occurrences = RecurrenceService.GetOccurrencesStartTimes(
             "FREQ=WEEKLY;BYDAY=MO",
             start,
             null,
@@ -303,7 +303,7 @@ public class RecurrenceServiceTests
         var windowStart = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var windowEnd = new DateTimeOffset(2024, 12, 31, 23, 59, 59, TimeSpan.Zero);
 
-        var occurrences = RecurrenceService.GetOccurrences(
+        var occurrences = RecurrenceService.GetOccurrencesStartTimes(
             "FREQ=DAILY;COUNT=3",
             start,
             null,
@@ -322,7 +322,7 @@ public class RecurrenceServiceTests
         var recurrenceEnd = new DateTimeOffset(2024, 1, 3, 23, 59, 59, TimeSpan.Zero);
         var windowEnd = new DateTimeOffset(2024, 1, 10, 23, 59, 59, TimeSpan.Zero);
 
-        var occurrences = RecurrenceService.GetOccurrences(
+        var occurrences = RecurrenceService.GetOccurrencesStartTimes(
             "FREQ=DAILY",
             start,
             recurrenceEnd,
@@ -346,7 +346,7 @@ public class RecurrenceServiceTests
         var windowStart = new DateTimeOffset(2024, 1, 10, 0, 0, 0, TimeSpan.Zero);
         var windowEnd = new DateTimeOffset(2024, 1, 20, 0, 0, 0, TimeSpan.Zero);
 
-        var occurrences = RecurrenceService.GetOccurrences(
+        var occurrences = RecurrenceService.GetOccurrencesStartTimes(
             "FREQ=DAILY",
             start,
             recurrenceEnd,
@@ -365,7 +365,7 @@ public class RecurrenceServiceTests
         var windowStart = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var windowEnd = new DateTimeOffset(2024, 1, 31, 23, 59, 59, TimeSpan.Zero);
 
-        var occurrences = RecurrenceService.GetOccurrences(
+        var occurrences = RecurrenceService.GetOccurrencesStartTimes(
             "FREQ=DAILY",
             start,
             null,
@@ -385,7 +385,7 @@ public class RecurrenceServiceTests
         var windowStart = new DateTimeOffset(2024, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var windowEnd = new DateTimeOffset(2024, 6, 30, 23, 59, 59, TimeSpan.Zero);
 
-        var occurrences = RecurrenceService.GetOccurrences(
+        var occurrences = RecurrenceService.GetOccurrencesStartTimes(
             "FREQ=MONTHLY",
             start,
             null,
@@ -407,7 +407,7 @@ public class RecurrenceServiceTests
         var windowStart = new DateTimeOffset(2024, 3, 1, 0, 0, 0, TimeSpan.Zero);
         var windowEnd = new DateTimeOffset(2024, 3, 4, 0, 0, 0, TimeSpan.Zero);
 
-        var occurrences = RecurrenceService.GetOccurrences(
+        var occurrences = RecurrenceService.GetOccurrencesStartTimes(
             "FREQ=DAILY",
             start,
             null,
@@ -428,7 +428,7 @@ public class RecurrenceServiceTests
         var windowStart = start;
         var windowEnd = new DateTimeOffset(2024, 3, 10, 23, 59, 59, TimeSpan.Zero);
 
-        var occurrences = RecurrenceService.GetOccurrences(
+        var occurrences = RecurrenceService.GetOccurrencesStartTimes(
             "FREQ=DAILY;INTERVAL=2",
             start,
             null,
@@ -453,7 +453,7 @@ public class RecurrenceServiceTests
         var windowStart = new DateTimeOffset(2020, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var windowEnd = new DateTimeOffset(2025, 12, 31, 23, 59, 59, TimeSpan.Zero);
 
-        var occurrences = RecurrenceService.GetOccurrences(
+        var occurrences = RecurrenceService.GetOccurrencesStartTimes(
             "FREQ=YEARLY",
             start,
             null,
@@ -872,7 +872,7 @@ public class RecurrenceServiceTests
         var truncated = RecurrenceService.TruncateRuleUntil(
             "FREQ=DAILY", cutoff);
 
-        var occurrences = RecurrenceService.GetOccurrences(
+        var occurrences = RecurrenceService.GetOccurrencesStartTimes(
             truncated,
             seriesStart,
             null,
@@ -895,7 +895,7 @@ public class RecurrenceServiceTests
         var extractedEnd = RecurrenceService.ExtractRecurrenceEnd(rule, UtcZone);
 
         var start = new DateTimeOffset(2024, 3, 1, 10, 0, 0, TimeSpan.Zero);
-        var occurrences = RecurrenceService.GetOccurrences(
+        var occurrences = RecurrenceService.GetOccurrencesStartTimes(
             rule,
             start,
             extractedEnd,
@@ -944,7 +944,7 @@ public class RecurrenceServiceTests
         var windowStart = start;
         var windowEnd = new DateTimeOffset(2024, 3, 31, 23, 59, 59, TimeSpan.Zero);
 
-        var occurrences = RecurrenceService.GetOccurrences(
+        var occurrences = RecurrenceService.GetOccurrencesStartTimes(
             validRule,
             start,
             null,

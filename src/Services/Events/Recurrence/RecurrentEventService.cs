@@ -106,7 +106,7 @@ public class RecurrentEventService(
   private async Task<RetrieveEventResponseDto> GetGeneratedInstance(Profile profile, RetrieveRecurrenceInstanceDetailsRequestDto requestDto) {
     var master = await dbService.RetrieveByIdAsync<RecurrentEvent>(recurrentEventCollection, requestDto.MasterEventId);
 
-    DateTimeOffset occurrenceStart = RecurrenceService.ParseInstanceId(requestDto.RecurrencyInstanceId, master.TimeZone);
+    DateTimeOffset occurrenceStartTime = RecurrenceService.CheckIdIsPartOfSequence(requestDto.RecurrencyInstanceId, master);
     TimeSpan eventDuration = master.EndTime - master.StartTime;
 
     // TODO check no detachedInstance has been created over this instanceId (detachedInstancesCollection)
@@ -117,20 +117,16 @@ public class RecurrentEventService(
     // We query a window of [occurrenceStart, occurrenceStart + duration] so only
     // the exact slot can match — if the rule was shortened or the instance was
     // deleted, GetOccurrences returns empty and we surface ObjectDeletedException.
-    bool occurrenceExists = RecurrenceService.GetOccurrences(
-        master.RecurrenceRule,
-        master.StartTime,
-        master.RecurrenceEnd,
-        master.TimeZone,
-        Duration.FromTimeSpanExact(eventDuration),
-        occurrenceStart,
-        occurrenceStart + eventDuration)
+    bool occurrenceExists = RecurrenceService.GetOccurrencesStartTimes(
+        master,
+        occurrenceStartTime,
+        occurrenceStartTime + eventDuration)
       .Any();
 
     if (!occurrenceExists)
       throw new ObjectDeletedException();
 
-    Event eventInstance = GenerateRecurrenceInstance(master, occurrenceStart, occurrenceStart.Add(eventDuration));
+    Event eventInstance = GenerateRecurrenceInstance(master, occurrenceStartTime, occurrenceStartTime.Add(eventDuration));
 
     // EventDetails are stored against the master event, not individual instances.
     var eventDetails = await eventDetailsService.RetrieveByEventId(requestDto.MasterEventId);
