@@ -8,6 +8,7 @@ namespace Core.Model.Base;
 public class BaseRecurrentOccurrence : BaseOccurrence
 {
 
+	[BsonIgnore]
 	public override DateTimeOffset EndTime
 	{
 		get => (StartTime + Duration).TruncateToSeconds();
@@ -22,9 +23,6 @@ public class BaseRecurrentOccurrence : BaseOccurrence
 		set
 		{
 			var floored = TimeSpan.FromSeconds(Math.Floor(value.TotalSeconds));
-
-			if (floored < TimeSpan.FromMinutes(5))
-				throw new ArgumentException("Event must be at least 5 minutes long", nameof(value));
 
 			_duration = floored;
 		}

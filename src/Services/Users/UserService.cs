@@ -78,7 +78,7 @@ public class UserService(
         string email = contextManager.GetEmail();
         SignInType signInType = contextManager.GetSignInType();
 
-        return await dbService.ExecuteInTransactionAsync(async (session) =>
+        return await dbService.ExecuteInTransaction(async (session) =>
         {
             var user = new User(new Account(accountUid, email, signInType));
             await dbService.CreateOneAsync(userCollection, user, session);
@@ -103,7 +103,7 @@ public class UserService(
         bool mainProfile = false,
         PresetClaimRole role = PresetClaimRole.Viewer)
     {
-        return await dbService.ExecuteInTransactionAsync(async (session) =>
+        return await dbService.ExecuteInTransaction(async (session) =>
         {
             return await AddProfileAsync(profile, user, session, mainProfile, role);
         });

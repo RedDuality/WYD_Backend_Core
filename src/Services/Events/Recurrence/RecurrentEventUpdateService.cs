@@ -15,11 +15,11 @@ using Core.Services.Events.Instances;
 namespace Core.Services.Events.Recurrence;
 
 public class RecurrentEventUpdateService(
-		MongoDbService dbService,
-		EventService eventService,
-		RecurrentEventService recurrentEventService,
-		EventDetailsService eventDetailsService,
-		IMessageQueueService messageService
+	MongoDbService dbService,
+	EventService eventService,
+	RecurrentEventService recurrentEventService,
+	EventDetailsService eventDetailsService,
+	IMessageQueueService messageService
 ) {
 	private readonly CollectionName recurrentEventCollection = CollectionName.RecurrentEvents;
 	private readonly CollectionName detachedInstancesCollection = CollectionName.DetachedInstances;
@@ -29,8 +29,6 @@ public class RecurrentEventUpdateService(
 		if (updateDto.UpdateType != RecurrentUpdateType.ThisInstance)
 			throw new InvalidOperationException("Mismatch between the request and the update type");
 
-		updateDto.Validate();
-
 		return updateDto.IsGeneratedInstance() ? await CreateDetachedInstance(updateDto, profile) : await UpdateDetachedInstance(updateDto, profile);
 	}
 
@@ -38,16 +36,15 @@ public class RecurrentEventUpdateService(
 		var master = await dbService.RetrieveByIdAsync<RecurrentEvent>(recurrentEventCollection, updateDto.MasterEventId);
 		var masterDetails = await eventDetailsService.RetrieveByEventId(master.Id.ToString());
 
-		updateDto.ValidateForSingleInstance(master, masterDetails);
-
-		var newInstance = GenerateEvent(master, updateDto);
-
-		// check master's DetachedInstances
 		var detachedInstances = await dbService.RetrieveOrNullAsync(detachedInstancesCollection, Builders<DetachedInstances>.Filter.Eq(list => list.MasterId, master.Id));
 		if (detachedInstances != null && detachedInstances.Instances.Any(i => i.RecurrencyId == updateDto.InstanceId))
 			throw new ArgumentException("There already exists a detached instance for this slot"); // TODO create a test for this
 
-		var (newDetachedInstance, details, profileEvent) = await dbService.ExecuteInTransactionAsync(async (session) => {
+		updateDto.ValidateNoUpdatesWereMade(master, masterDetails);
+
+		var newInstance = GenerateNewDetachedEvent(master, updateDto);
+
+		var (newDetachedInstance, details, profileEvent) = await dbService.ExecuteInTransaction(async (session) => {
 			var (newDetachedInstance, details, profileEvent) = await eventService.CreateEvent(newInstance, profile, [], updateDto.Description ?? masterDetails.Description, session);
 
 			await AddToDetachedInstancesAsync(newDetachedInstance, detachedInstances, updateDto, session);
@@ -58,11 +55,11 @@ public class RecurrentEventUpdateService(
 		return new RetrieveEventResponseDto(newDetachedInstance, details: details, profileEvents: [profileEvent]);
 	}
 
-	private static Event GenerateEvent(RecurrentEvent master, UpdateRecurrentEventRequestDto updateDto) {
+	private static Event GenerateNewDetachedEvent(RecurrentEvent master, UpdateRecurrentEventRequestDto updateDto) {
 		// Validate the instanceId and extract the date part
-		DateTimeOffset datePart = RecurrenceService.CheckIdIsPartOfSequence(updateDto.InstanceId, master);
+		DateTimeOffset startTimeFromInstanceId = RecurrenceService.CheckIdIsPartOfSequence(updateDto.InstanceId, master);
 
-		DateTimeOffset start = updateDto.StartTime ?? datePart;
+		DateTimeOffset start = updateDto.StartTime ?? startTimeFromInstanceId;
 		DateTimeOffset end = updateDto.EndTime ?? start.Add(master.Duration);
 
 		return new Event(
@@ -75,8 +72,8 @@ public class RecurrentEventUpdateService(
 		};
 	}
 
-	private async Task AddToDetachedInstancesAsync(Event newDetachedInstance, DetachedInstances? detachedInstances, UpdateRecurrentEventRequestDto updateDto, IClientSessionHandle session) {
-		var singleDetachedInstance = new DetachedInstance(newDetachedInstance.Id, newDetachedInstance.RecurrencyInstanceId!, newDetachedInstance.StartTime);
+	private async Task AddToDetachedInstancesAsync(Event newDetachedEvent, DetachedInstances? detachedInstances, UpdateRecurrentEventRequestDto updateDto, IClientSessionHandle session) {
+		var singleDetachedInstance = new DetachedInstance(newDetachedEvent);
 
 		if (detachedInstances == null) {
 			var instances = new DetachedInstances(new ObjectId(updateDto.MasterEventId), [singleDetachedInstance]);
@@ -88,24 +85,28 @@ public class RecurrentEventUpdateService(
 	}
 
 	private async Task<RetrieveEventResponseDto> UpdateDetachedInstance(UpdateRecurrentEventRequestDto updateDto, Profile profile) {
-		// check master's DetachedInstances
-		var detachedInstances = await dbService.RetrieveOrNullAsync(detachedInstancesCollection, Builders<DetachedInstances>.Filter.Eq(list => list.MasterId, new ObjectId(updateDto.MasterEventId)));
+		var master = await dbService.RetrieveByIdAsync<RecurrentEvent>(recurrentEventCollection, updateDto.MasterEventId);
+		var masterDetails = await eventDetailsService.RetrieveByEventId(master.Id.ToString());
+
+		var detachedInstances = await dbService.RetrieveOrNullAsync(detachedInstancesCollection, Builders<DetachedInstances>.Filter.Eq(list => list.MasterId, master.Id));
 		if (detachedInstances == null || !detachedInstances.Instances.Any(i => i.EventId == new ObjectId(updateDto.InstanceId)))
 			throw new ArgumentException("This detached instance was not found for the given master");
+
+		updateDto.ValidateNoUpdatesWereMade(master, masterDetails);
 
 		var singleUpdateDto = new UpdateEventRequestDto() {
 			EventId = updateDto.InstanceId,
 			Title = updateDto.Title,
 			Description = updateDto.Description,
 			StartTime = updateDto.StartTime,
-			EndTime = updateDto.StartTime
+			EndTime = updateDto.EndTime
 		};
 
-		var (ev, details) = await dbService.ExecuteInTransactionAsync(async (session) => {
+		var (ev, details) = await dbService.ExecuteInTransaction(async (session) => {
 			var (ev, details) = await eventService.UpdateEvent(singleUpdateDto, session);
 
 			if (updateDto.StartTime != null)
-				await PropagateToDetachedInstances(updateDto, detachedInstances, session);
+				await UpdateDetachedInstancesList(updateDto, detachedInstances, session);
 
 			return (ev, details);
 		});
@@ -113,7 +114,7 @@ public class RecurrentEventUpdateService(
 		return new RetrieveEventResponseDto(ev, details: details);
 	}
 
-	private async Task PropagateToDetachedInstances(UpdateRecurrentEventRequestDto updateDto, DetachedInstances detachedInstances, IClientSessionHandle session) {
+	private async Task UpdateDetachedInstancesList(UpdateRecurrentEventRequestDto updateDto, DetachedInstances detachedInstances, IClientSessionHandle session) {
 		var filter = Builders<DetachedInstances>.Filter.And(
 			Builders<DetachedInstances>.Filter.Eq(di => di.MasterId, new ObjectId(updateDto.MasterEventId)),
 			Builders<DetachedInstances>.Filter.Eq(di => di.Id, detachedInstances.Id),
@@ -136,31 +137,23 @@ public class RecurrentEventUpdateService(
 	}
 
 	#region allsequence
-	// to check:
-	// profileEvents
-	// recurrenceid?
 	private async Task<RetrieveRecurrentEventResponseDto> UpdateAllTheSequence(UpdateRecurrentEventRequestDto updateDto, Profile profile) {
-		var updates = GetUpdates(updateDto);
+		var updatesOnMaster = GetUpdates(updateDto);
 
-		var (upatedEvent, details) = await dbService.ExecuteInTransactionAsync(async (session) => {
+		var (updatedEvent, details) = await dbService.ExecuteInTransaction(async (session) => {
 			RecurrentEvent? master;
 			EventDetails? eventDetails = null;
 
-			/* check dates
-      var originalLocalTime = TimeZoneInfo.ConvertTimeFromUtc(originalInstanceUtc.UtcDateTime, master.TimeZone);
-      var newLocalStartTime = TimeZoneInfo.ConvertTimeFromUtc(request.StartTime.Value.UtcDateTime, master.TimeZone);
+			if (updateDto.IsDetachedInstance()){
+				var detachedInstances = await dbService.RetrieveOrNullAsync(detachedInstancesCollection, Builders<DetachedInstances>.Filter.Eq(list => list.MasterId, new ObjectId(updateDto.MasterEventId)));
+				if (detachedInstances == null || !detachedInstances.Instances.Any(i => i.EventId == new ObjectId(updateDto.InstanceId)))
+					throw new ArgumentException("This detached instance was not found for the given master");
 
-      if (originalLocalTime.Date != newLocalStartTime.Date)
-      {
-          throw new ArgumentException("New StartTime must fall on the same day as the original event, relative to the event's TimeZone.");
-      }
-      */
-			// eventually fail BEFORE applying to the whole sequence
-			if (!updateDto.IsGeneratedInstance())
 				await UpdateDetachedInstance(updateDto, profile);
+			}
 
-			if (updates.Count >= 0) {
-				master = await dbService.FindOneByIdAndUpdateAsync(recurrentEventCollection, new ObjectId(updateDto.MasterEventId), Builders<RecurrentEvent>.Update.Combine(updates), session);
+			if (updatesOnMaster.Count >= 0) {
+				master = await dbService.FindOneByIdAndUpdateAsync(recurrentEventCollection, new ObjectId(updateDto.MasterEventId), Builders<RecurrentEvent>.Update.Combine(updatesOnMaster), session);
 
 				var propagationMessage = new QueueMessage<RecurrentEventPayload>(MessageType.eventUpdate, new(master, EventUpdateType.update));
 				await messageService.SendPropagationMessageAsync(propagationMessage);
@@ -172,7 +165,7 @@ public class RecurrentEventUpdateService(
 
 			return (master, eventDetails);
 		});
-		return new RetrieveRecurrentEventResponseDto(upatedEvent, details: details);
+		return new RetrieveRecurrentEventResponseDto(updatedEvent, details: details);
 	}
 
 	private static List<UpdateDefinition<RecurrentEvent>> GetUpdates(UpdateRecurrentEventRequestDto updateDto) {
@@ -200,7 +193,7 @@ public class RecurrentEventUpdateService(
 		var oldMaster = await dbService.RetrieveByIdAsync<RecurrentEvent>(recurrentEventCollection, updateDto.MasterEventId);
 		var stopTime = await GetStopTime(updateDto, oldMaster);
 
-		RetrieveRecurrentEventResponseDto eventDto = await dbService.ExecuteInTransactionAsync(async (session) => {
+		RetrieveRecurrentEventResponseDto eventDto = await dbService.ExecuteInTransaction(async (session) => {
 			await StopPreviousMaster(stopTime, updateDto, oldMaster, session);
 
 			var (newMaster, eventDetails, profileRecurrentEvent) = await CreateNewMaster(stopTime, updateDto, profile, oldMaster, session);

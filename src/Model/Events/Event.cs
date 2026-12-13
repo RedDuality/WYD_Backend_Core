@@ -10,7 +10,6 @@ public class Event : BaseOccurrence {
 	// --- BaseOccurrence implementation ---
 
   private DateTimeOffset _endTime;
-
   [BsonElement("endTime")]
   public override DateTimeOffset EndTime {
     get => _endTime;
@@ -21,7 +20,7 @@ public class Event : BaseOccurrence {
       _endTime = value.ToUniversalTime().TruncateToSeconds();
     }
   }
-
+  [BsonIgnore]
   public override TimeSpan Duration {
     get => EndTime - StartTime;
     set {

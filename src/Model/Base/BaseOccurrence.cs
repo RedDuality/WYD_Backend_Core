@@ -16,7 +16,8 @@ public abstract class BaseOccurrence : BaseDateEntity
   [BsonIgnoreIfDefault]
   public bool IsAllDay { get; set; } = false;
 
+  [BsonIgnore]
   abstract public DateTimeOffset EndTime { get; set; }
-
+  [BsonIgnore]
   abstract public TimeSpan Duration { get; set; }
 }

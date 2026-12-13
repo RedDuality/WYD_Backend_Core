@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Core.Components.Database;
 using Core.DTO.EventAPI;
 using Core.Model.Events;
@@ -42,13 +43,36 @@ public abstract class RecurrentEventTestBase {
     _creatorProfile = _profileService.CreateAsync(uniqueTag, "John Doe", _session).GetAwaiter().GetResult();
   }
 
+	#region utils
+	protected async Task<ProfileRecurrentEvent> GetMasterProfileEvent(ObjectId masterId) {
+		return await _dbService.RetrieveAsync(
+			CollectionName.ProfileRecurrentEvents,
+			Builders<ProfileRecurrentEvent>.Filter.And(
+				Builders<ProfileRecurrentEvent>.Filter.Eq(pe => pe.EventId, masterId),
+				Builders<ProfileRecurrentEvent>.Filter.Eq(pe => pe.ProfileId, _creatorProfile.Id)
+			)
+		);
+	}
+
+		protected async Task<ProfileEvent> GetProfileEvent(string eventId) {
+		return await _dbService.RetrieveAsync(
+			CollectionName.ProfileEvents,
+			Builders<ProfileEvent>.Filter.And(
+				Builders<ProfileEvent>.Filter.Eq(pe => pe.EventId, new ObjectId(eventId)),
+				Builders<ProfileEvent>.Filter.Eq(pe => pe.ProfileId, _creatorProfile.Id)
+			)
+		);
+	}
+
+	#endregion
+
   #region build
   protected async Task<RecurrentEvent> BuildMasterAsync(
-      string title = "Team Standup",
-      string rrule = "FREQ=DAILY;COUNT=5",
-      string timeZone = "UTC",
-      DateTimeOffset? start = null,
-      DateTimeOffset? end = null,
+		string title = "Team Standup",
+		string rrule = "FREQ=DAILY;COUNT=5",
+		string timeZone = "UTC",
+		DateTimeOffset? start = null,
+		DateTimeOffset? end = null,
     string? description = null
     ) {
 
@@ -78,7 +102,8 @@ public abstract class RecurrentEventTestBase {
     string? title = null,
     string? description = null,
     DateTimeOffset? updateStartTime = null,
-    DateTimeOffset? endTime = null) {
+    DateTimeOffset? endTime = null,
+		string? recurrenceRule = null) {
 
     var datePart = time.ToString("yyyyMMddTHHmmssZ");
     var instanceId = $"{masterId}_{datePart}";
@@ -90,8 +115,11 @@ public abstract class RecurrentEventTestBase {
       Title = title,
       Description = description,
       StartTime = updateStartTime,
-      EndTime = endTime
+      EndTime = endTime,
+			RecurrenceRule = recurrenceRule
     };
+		//simulates ApiController behaviour
+		Validator.ValidateObject(updateDto, new ValidationContext(updateDto), validateAllProperties: true);
 
     var detached = await _recurrentUpdateService.UpdateSingleInstance(updateDto, _creatorProfile);
     return detached;
@@ -120,6 +148,8 @@ public abstract class RecurrentEventTestBase {
       EndTime = endTime,
       RecurrenceRule = recurrenceRule
     };
+		//simulates ApiController behaviour
+		Validator.ValidateObject(updateDto, new ValidationContext(updateDto), validateAllProperties: true);
     return updateDto;
   }
 
@@ -127,8 +157,8 @@ public abstract class RecurrentEventTestBase {
 
   #region assert
   protected async Task AssertMaster(
-    string masterId, 
-    string title, 
+    string masterId,
+    string title,
     DateTimeOffset startTime,
     double endTimeHoursOffset,
     DateTimeOffset recurrenceEnd,
@@ -217,10 +247,10 @@ public abstract class RecurrentEventTestBase {
     detachedDetails.Description.Should().Be(description);
 
     var detachedEventProfile = await _dbService.RetrieveMultipleAsync(
-      CollectionName.RecurrentEventProfiles,
-      Builders<RecurrentEventProfile>.Filter.And(
-        Builders<RecurrentEventProfile>.Filter.Eq(ep => ep.EventId, new ObjectId(eventId)),
-        Builders<RecurrentEventProfile>.Filter.Eq(ep => ep.ProfileId, _creatorProfile.Id)
+      CollectionName.EventProfiles,
+      Builders<EventProfile>.Filter.And(
+        Builders<EventProfile>.Filter.Eq(ep => ep.EventId, new ObjectId(eventId)),
+        Builders<EventProfile>.Filter.Eq(ep => ep.ProfileId, _creatorProfile.Id)
       )
     );
     detachedEventProfile.Should().NotBeNull();
@@ -239,11 +269,11 @@ public abstract class RecurrentEventTestBase {
     detachedProfileEvent.First().EventEndTime.Should().Be(detachedEvent.EndTime);
     detachedProfileEvent.First().Role.Should().Be(role);
   }
-  
+
   protected async Task AssertDetachedInstancesCollection(
     string masterId,
     params (
-      string eventId, 
+      string eventId,
       string title,
       DateTimeOffset startTime,
       DateTimeOffset endTime,
@@ -270,7 +300,7 @@ public abstract class RecurrentEventTestBase {
       dbEvent.Title.Should().Be(title);
       dbEvent.StartTime.Should().Be(startTime);
       dbEvent.EndTime.Should().Be(endTime);
-      dbEvent.MasterEventId.Should().Be(masterId);
+      dbEvent.MasterEventId.Should().Be(new ObjectId(masterId));
       dbEvent.RecurrencyInstanceId.Should().Be(recurrencyInstanceId);
       dbEvent.DetachedInstance.Should().Be(true);
 
@@ -290,7 +320,7 @@ public abstract class RecurrentEventTestBase {
       detachedInstance.StartTime.Should().Be(startTime);
     }
   }
-  
+
   #endregion
 
 }

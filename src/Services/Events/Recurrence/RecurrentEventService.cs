@@ -33,7 +33,7 @@ public class RecurrentEventService(
       newEventDto.GetTimeZoneInfo(),
       newEventDto.RecurrenceRule);
 
-    RetrieveRecurrentEventResponseDto InstanceDto = await dbService.ExecuteInTransactionAsync(async (session) => {
+    RetrieveRecurrentEventResponseDto InstanceDto = await dbService.ExecuteInTransaction(async (session) => {
       var (newEvent, eventDetails, profileRecurrentEvent) = await CreateRecurrentEvent(ev, creatorProfile, [], newEventDto.Description, session);
 
       return new RetrieveRecurrentEventResponseDto(

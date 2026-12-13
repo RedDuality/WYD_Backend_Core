@@ -2,6 +2,7 @@ using Core.Model.Util.Extensions;
 using System.Globalization;
 using Core.Model.Events;
 using Core.Model.Events.Recurrence;
+using System.ComponentModel.DataAnnotations;
 
 namespace Core.DTO.EventAPI;
 
@@ -11,15 +12,18 @@ public enum RecurrentUpdateType {
   ThisAndAllFollowing
 }
 
-public class UpdateRecurrentEventRequestDto {
+public class UpdateRecurrentEventRequestDto : IValidatableObject{
+	[Required]
   public required RecurrentUpdateType UpdateType { get; set; }
+	[Required]
   public required string InstanceId { get; set; } // recurrencyId if generated, eventId if detached
-  public required string MasterEventId { get; set; }
+  [Required]
+	public required string MasterEventId { get; set; }
   public string? Title { get; set; }
   public string? Description { get; set; }
   public string? RecurrenceRule { get; set; }
-  public DateTimeOffset? StartTime { get; set => field = value?.TruncateToSeconds();}
-  public DateTimeOffset? EndTime { get; set => field = value?.TruncateToSeconds(); }
+  public DateTimeOffset? StartTime { get; set => field = value?.ToUniversalTime().TruncateToSeconds();}
+  public DateTimeOffset? EndTime { get; set => field = value?.ToUniversalTime().TruncateToSeconds(); }
 
   // Parameterless constructor for deserialization
   public UpdateRecurrentEventRequestDto() { }
@@ -33,41 +37,45 @@ public class UpdateRecurrentEventRequestDto {
   }
 
   #region validate
-  
-  public void Validate() {
-    if(Title == null && Description == null && RecurrenceRule == null && !StartTime.HasValue && !EndTime.HasValue)
-      throw new ArgumentException("No updates were made");
 
-    if(Title == "")
-      throw new ArgumentException("Title cannot be empty");
+	public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) {
+		if(Title == null && Description == null && RecurrenceRule == null && !StartTime.HasValue && !EndTime.HasValue){
+			yield return new ValidationResult("No updates were made");
+			yield break;
+		}
 
-    ValidateDates();
-  }
+    if(Title == "") {
+			yield return new ValidationResult("Title cannot be empty", [nameof(Title)]);
+			yield break;
+		}
 
-  private void ValidateDates() {
-    if (!StartTime.HasValue && !EndTime.HasValue)
-      return;
+		if (UpdateType == RecurrentUpdateType.ThisInstance && RecurrenceRule != null && RecurrenceRule.Length > 0){
+			yield return new ValidationResult("Cannot edit the recurrency rule for a single instance", [nameof(RecurrenceRule)]);
+			yield break;
+		}
 
-    if ((StartTime.HasValue && !EndTime.HasValue) || (!StartTime.HasValue && EndTime.HasValue))
-      throw new ArgumentException("Both dates must be set");
+		if (!StartTime.HasValue && !EndTime.HasValue)
+      yield break;
 
-    if (EndTime!.Value <= StartTime!.Value)
-      throw new ArgumentException("End time must be after start time");
+    if ((StartTime.HasValue && !EndTime.HasValue) || (!StartTime.HasValue && EndTime.HasValue)) {
+			yield return new ValidationResult("Both dates must be set", [nameof(EndTime), nameof(StartTime)]);
+			yield break;
+		}
 
-    if (EndTime!.Value.Subtract(StartTime!.Value) < TimeSpan.FromMinutes(5))
-      throw new ArgumentException("Event duration must be at least 5 minutes");
+		if (EndTime!.Value <= StartTime!.Value) {
+			yield return new ValidationResult("End time must be after start time", [nameof(EndTime), nameof(StartTime)]);
+			yield break;
+		}
 
-    if (StartTime!.Value.Offset != TimeSpan.Zero || EndTime!.Value.Offset != TimeSpan.Zero)
-      throw new ArgumentException("Dates must be in UTC");
-  }
-  
-  public void ValidateForSingleInstance(RecurrentEvent master, EventDetails masterDetails) {
-    if (UpdateType == RecurrentUpdateType.ThisInstance && RecurrenceRule != null && RecurrenceRule.Length > 0)
-      throw new ArgumentException("Cannot edit the recurrency rule for a single instance");
+		if (EndTime!.Value < StartTime.Value.AddMinutes(5)) {
+			yield return new ValidationResult("Event must be at least 5 minutes long", [nameof(EndTime)]);
+		}
+	}
 
-    if( 
-      (Title == null || Title == master.Title) && 
-      (Description == null || Description == masterDetails.Description) && 
+	public void ValidateNoUpdatesWereMade(RecurrentEvent master, EventDetails masterDetails) {
+    if(
+      (Title == null || Title == master.Title) &&
+      (Description == null || Description == masterDetails.Description) &&
       (RecurrenceRule == null || RecurrenceRule == master.RecurrenceRule) &&
       !HasDatesChanged(master)
     )
@@ -77,7 +85,7 @@ public class UpdateRecurrentEventRequestDto {
   private bool HasDatesChanged(RecurrentEvent master) {
     if(IsDetachedInstance())
       return StartTime.HasValue && EndTime.HasValue;
-    
+
     int lastUnderscoreIndex = InstanceId.LastIndexOf('_');
     if(lastUnderscoreIndex < 0)
       throw new ArgumentException("InstanceId is malformed");
@@ -89,6 +97,6 @@ public class UpdateRecurrentEventRequestDto {
 
     return startTimeChanged || endTimeChanged;
   }
-  
+
   #endregion
 }

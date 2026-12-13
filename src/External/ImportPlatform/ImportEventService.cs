@@ -44,7 +44,7 @@ public class ImportService(MongoDbService dbService)
             .Select(ev => new Mask(creatorProfile.Id, ev))
             .ToList();
 
-        await dbService.ExecuteInTransactionAsync(async (session) =>
+        await dbService.ExecuteInTransaction(async (session) =>
         {
             await dbService.CreateManyAsync(CollectionName.Events, events, session);
             await dbService.CreateManyAsync(CollectionName.EventDetails, eventDetails, session);
@@ -61,10 +61,10 @@ public class ImportService(MongoDbService dbService)
     {
         var events = newRecurrentEventDtos
             .Select(dto => new RecurrentEvent(
-                dto.Title, 
-                dto.StartTime, 
-                dto.EndTime, 
-                dto.TimeZone, 
+                dto.Title,
+                dto.StartTime,
+                dto.EndTime,
+                dto.TimeZone,
                 dto.RecurrenceRule)
                 {
                     IsAllDay = dto.IsAllDay,
@@ -87,7 +87,7 @@ public class ImportService(MongoDbService dbService)
             .Select(ev => new Mask(creatorProfile.Id, ev))
             .ToList();
 
-        await dbService.ExecuteInTransactionAsync(async (session) =>
+        await dbService.ExecuteInTransaction(async (session) =>
         {
             await dbService.CreateManyAsync(CollectionName.RecurrentEvents, events, session);
             await dbService.CreateManyAsync(CollectionName.EventDetails, eventDetails, session);

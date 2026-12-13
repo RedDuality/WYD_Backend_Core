@@ -50,7 +50,7 @@ public class ProfileService(
 		var userId = new ObjectId(contextManager.GetUserId());
 		var profileId = new ObjectId(updateDto.ProfileId);
 
-		var updatedDto = await dbService.ExecuteInTransactionAsync(async (session) =>
+		var updatedDto = await dbService.ExecuteInTransaction(async (session) =>
 		{
 			UserProfile? userProfile = null;
 			Profile? updatedProfile = await UpdateProfileAsync(updateDto, profileId, session);

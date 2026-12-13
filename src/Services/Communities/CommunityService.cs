@@ -32,7 +32,7 @@ public class CommunityService(
 
         var community = new Community(dto.Name, ownerProfile, dto.Type);
 
-        List<ProfileCommunity> profileCommunities = await dbService.ExecuteInTransactionAsync(async (session) =>
+        List<ProfileCommunity> profileCommunities = await dbService.ExecuteInTransaction(async (session) =>
             {
                 await dbService.CreateOneAsync(communityCollection, community, session);
 
