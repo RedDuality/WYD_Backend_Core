@@ -79,7 +79,7 @@ public class UpdateRecurrentEventRequestDto : IValidatableObject{
       (RecurrenceRule == null || RecurrenceRule == master.RecurrenceRule) &&
       !HasDatesChanged(master)
     )
-      throw new ArgumentException("No updates were made");
+    throw new ArgumentException("No updates were made");
   }
 
   private bool HasDatesChanged(RecurrentEvent master) {

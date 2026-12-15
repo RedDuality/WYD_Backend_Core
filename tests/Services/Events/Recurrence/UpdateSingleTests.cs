@@ -1,10 +1,8 @@
 using Core.DTO.EventAPI;
-using Core.Model.Profiles;
 using Core.Components.Database;
 using Xunit;
 using FluentAssertions;
 using Core.Tests.Setup;
-using Core.Model.Events;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using Core.Model.Events.Recurrence;
@@ -189,7 +187,7 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 			masterProfileEvent.Role
 		);
 
-		await AssertDetachedInstancesCollection(
+		await AssertDetachedInstancesAndCollection(
 			master.Id.ToString(),
 			(
 				detachedEvent.Id,
@@ -266,7 +264,7 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 		);
 
 		// ASSERT: DetachedInstances Collection
-		await AssertDetachedInstancesCollection(
+		await AssertDetachedInstancesAndCollection(
 			master.Id.ToString(),
 			(
 				detachedEvent.Id,
@@ -322,7 +320,7 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 		);
 
 		// ASSERT: DetachedInstances Collection
-		await AssertDetachedInstancesCollection(
+		await AssertDetachedInstancesAndCollection(
 			master.Id.ToString(),
 			(
 				detachedEvent.Id,
@@ -398,7 +396,7 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 		);
 
 		// ASSERT: DetachedInstances Collection
-		await AssertDetachedInstancesCollection(
+		await AssertDetachedInstancesAndCollection(
 			master.Id.ToString(),
 			(
 				detachedEvent.Id,
@@ -466,7 +464,7 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 		);
 
 		// ASSERT: DetachedInstances Collection
-		await AssertDetachedInstancesCollection(
+		await AssertDetachedInstancesAndCollection(
 			master.Id.ToString(),
 			(
 				detachedEvent.Id,
@@ -519,7 +517,7 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 		);
 
 		// ASSERT: DetachedInstances Collection
-		await AssertDetachedInstancesCollection(
+		await AssertDetachedInstancesAndCollection(
 			master.Id.ToString(),
 			(
 				detachedEvent.Id,
@@ -573,7 +571,7 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 		);
 
 		// ASSERT: DetachedInstances Collection
-		await AssertDetachedInstancesCollection(
+		await AssertDetachedInstancesAndCollection(
 			master.Id.ToString(),
 			(
 				detachedEvent.Id,
@@ -636,7 +634,7 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 			previousProfileEvent.Role
 		);
 
-		await AssertDetachedInstancesCollection(
+		await AssertDetachedInstancesAndCollection(
 			master.Id.ToString(),
 			(
 				previousEvent.Id,
@@ -687,7 +685,7 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 			previousProfileEvent.Role
 		);
 
-		await AssertDetachedInstancesCollection(
+		await AssertDetachedInstancesAndCollection(
 			master.Id.ToString(),
 			(
 				previousEvent.Id,
@@ -741,7 +739,7 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 		);
 
 		// ASSERT: DetachedInstances Collection
-		await AssertDetachedInstancesCollection(
+		await AssertDetachedInstancesAndCollection(
 			master.Id.ToString(),
 			(
 				detachedEvent.Id,

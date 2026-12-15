@@ -270,7 +270,7 @@ public abstract class RecurrentEventTestBase {
     detachedProfileEvent.First().Role.Should().Be(role);
   }
 
-  protected async Task AssertDetachedInstancesCollection(
+  protected async Task AssertDetachedInstancesAndCollection(
     string masterId,
     params (
       string eventId,

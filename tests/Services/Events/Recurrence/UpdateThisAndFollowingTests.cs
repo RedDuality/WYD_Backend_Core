@@ -42,7 +42,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
       master.Id,
       startTime.AddDays(21),
       RecurrentUpdateType.ThisAndAllFollowing,
-      endTime: startTime.AddHours(1) 
+      endTime: startTime.AddHours(1)
     );
 
     await Assert.ThrowsAsync<ArgumentException>(() =>
@@ -98,7 +98,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
       RecurrentUpdateType.ThisAndAllFollowing,
       updateStartTime: startTime.AddHours(4)
     );
-    
+
     // ACT & ASSERT
     await Assert.ThrowsAsync<ArgumentException>(() =>
       _recurrentUpdateService.UpdateRecurrentEvent(updateDto, _creatorProfile));
@@ -408,7 +408,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     };
 
     // ACT & ASSERT
-    // This ensures your service looks up the detached event, extracts its internal RecurrencyInstanceId, 
+    // This ensures your service looks up the detached event, extracts its internal RecurrencyInstanceId,
     // realizes it is not the first occurrence, and blocks the date update.
     await Assert.ThrowsAsync<ArgumentException>(() =>
         _recurrentUpdateService.UpdateRecurrentEvent(updateDto, _creatorProfile));
@@ -510,7 +510,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     );
 
     // ASSERT: Old DetachedInstances
-    await AssertDetachedInstancesCollection(
+    await AssertDetachedInstancesAndCollection(
       oldMaster.Id.ToString(),
       (
         detachedBefore.Id,
@@ -523,7 +523,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     );
 
     // ASSERT: New DetachedInstances
-    await AssertDetachedInstancesCollection(
+    await AssertDetachedInstancesAndCollection(
       newMaster.Id,
       (
         detachedAfter.Id,
@@ -597,7 +597,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     );
 
     // ASSERT: Old DetachedInstances
-    await AssertDetachedInstancesCollection(
+    await AssertDetachedInstancesAndCollection(
       oldMaster.Id.ToString(),
       (
         detachedBefore.Id,
@@ -610,7 +610,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     );
 
     // ASSERT: New DetachedInstances
-    await AssertDetachedInstancesCollection(
+    await AssertDetachedInstancesAndCollection(
       newMaster.Id.ToString(),
       (
         detachedBefore.Id,
@@ -647,7 +647,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     // Generate other detached events
     var detachedBefore = await BuildDetachedEvent(startTime.AddDays(14), oldMaster.Id.ToString(), updateStartTime: startTime.AddDays(14).AddHours(1), endTime: startTime.AddDays(14).AddHours(2));
     var detachedAfter = await BuildDetachedEvent(startTime.AddDays(28), oldMaster.Id.ToString(), updateStartTime: startTime.AddDays(28).AddHours(-2), endTime: startTime.AddDays(28).AddHours(-1));
-    
+
     // ACT
     var updateDto = GetUpdateDto(
       oldMaster.Id,
@@ -686,7 +686,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     );
 
     // ASSERT: Old DetachedInstances
-    await AssertDetachedInstancesCollection(
+    await AssertDetachedInstancesAndCollection(
       oldMaster.Id.ToString(),
       (
         detachedBefore.Id,
@@ -697,9 +697,9 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
         "Don't forget the mat!"
       )
     );
-    
+
     // ASSERT: New DetachedInstances
-    await AssertDetachedInstancesCollection(
+    await AssertDetachedInstancesAndCollection(
       newMaster.Id,
       (
         detachedAfter.Id,
@@ -849,7 +849,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
       oldOldProfileEvent,
       oldMaster.TimeZone
     );
-    
+
     // ASSERT: New Master
     await AssertMaster(
       newMaster.Id,
@@ -878,7 +878,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     );
 
     // ASSERT: Old DetachedInstances
-    await AssertDetachedInstancesCollection(
+    await AssertDetachedInstancesAndCollection(
       oldMaster.Id.ToString(),
       (
         detachedBefore.Id,
@@ -891,7 +891,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     );
 
     // ASSERT: New DetachedInstances
-    await AssertDetachedInstancesCollection(
+    await AssertDetachedInstancesAndCollection(
       newMaster.Id,
       (
         previousDetached.Id.ToString(),
@@ -909,7 +909,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
         detachedAfter.RecurrencyInstanceId!,
         "Don't forget the mat!"
       )
-    );   
+    );
   }
 
   [SkippableFact]
@@ -994,7 +994,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     );
 
     // ASSERT: Old DetachedInstances
-    await AssertDetachedInstancesCollection(
+    await AssertDetachedInstancesAndCollection(
       oldMaster.Id.ToString(),
       (
         detachedBefore.Id.ToString(),
@@ -1007,7 +1007,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     );
 
     // ASSERT: New DetachedInstances
-    await AssertDetachedInstancesCollection(
+    await AssertDetachedInstancesAndCollection(
       newMaster.Id,
       (
         detachedAfter.Id.ToString(),
@@ -1072,7 +1072,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     );
 
     // ASSERT: Old DetachedInstances
-    await AssertDetachedInstancesCollection(
+    await AssertDetachedInstancesAndCollection(
       oldMaster.Id.ToString(),
       (
         detachedBefore.Id.ToString(),
@@ -1085,7 +1085,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     );
 
     // ASSERT: NewDetachedInstances
-    await AssertDetachedInstancesCollection(
+    await AssertDetachedInstancesAndCollection(
       newMaster.Id.ToString(),
       (
         detached.Id.ToString(),
@@ -1232,7 +1232,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     };
 
     // ACT & ASSERT
-    // This ensures your service looks up the detached event, extracts its internal RecurrencyInstanceId, 
+    // This ensures your service looks up the detached event, extracts its internal RecurrencyInstanceId,
     // realizes it is not the first occurrence, and blocks the date update.
     await Assert.ThrowsAsync<ArgumentException>(() =>
         _recurrentUpdateService.UpdateRecurrentEvent(updateDto, _creatorProfile));
@@ -1310,7 +1310,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     );
 
     // ASSERT: Old DetachedInstances
-    await AssertDetachedInstancesCollection(
+    await AssertDetachedInstancesAndCollection(
       oldMaster.Id.ToString(),
       (
         detachedBefore.Id,
@@ -1323,7 +1323,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     );
 
     // ASSERT: New DetachedInstances
-    await AssertDetachedInstancesCollection(
+    await AssertDetachedInstancesAndCollection(
       newMaster.Id,
       (
         detachedAfter.Id,
@@ -1407,13 +1407,13 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
 
     // ASSERT: DetachedInstances Collection
     // eventi sucessivi vengono eliminati
-    await AssertDetachedInstancesCollection(
+    await AssertDetachedInstancesAndCollection(
       newMaster.Id
     );
   }
 
   #endregion
-  
+
   #endregion
 
   #endregion
