@@ -54,8 +54,8 @@ public abstract class RecurrentEventTestBase {
 		);
 	}
 
-		protected async Task<ProfileEvent> GetProfileEvent(string eventId) {
-		return await _dbService.RetrieveAsync(
+	protected async Task<List<ProfileEvent>> GetMultipleProfileEvents(string eventId) {
+		return await _dbService.RetrieveMultipleAsync(
 			CollectionName.ProfileEvents,
 			Builders<ProfileEvent>.Filter.And(
 				Builders<ProfileEvent>.Filter.Eq(pe => pe.EventId, new ObjectId(eventId)),
@@ -64,16 +64,36 @@ public abstract class RecurrentEventTestBase {
 		);
 	}
 
+	protected async Task<ProfileEvent> GetProfileEvent(string eventId) {
+		var profileEvents = await GetMultipleProfileEvents(eventId);
+		return profileEvents.First();
+	}
+
+	protected async Task<List<EventProfile>> GetMultipleEventProfiles(string eventId) {
+		return await _dbService.RetrieveMultipleAsync(
+			CollectionName.ProfileEvents,
+			Builders<EventProfile>.Filter.And(
+				Builders<EventProfile>.Filter.Eq(pe => pe.EventId, new ObjectId(eventId)),
+				Builders<EventProfile>.Filter.Eq(pe => pe.ProfileId, _creatorProfile.Id)
+			)
+		);
+	}
+
+	protected async Task<EventProfile> GetEventProfile(string eventId) {
+		var profileEvents = await GetMultipleEventProfiles(eventId);
+		return profileEvents.First();
+	}
+
 	#endregion
 
   #region build
-  protected async Task<RecurrentEvent> BuildMasterAsync(
-		string title = "Team Standup",
-		string rrule = "FREQ=DAILY;COUNT=5",
+  protected async Task<(RecurrentEvent, ProfileRecurrentEvent)> BuildMasterAsync(
+		string title = "Weekly Yoga",
+		string rrule = "FREQ=WEEKLY;INTERVAL=1",
 		string timeZone = "UTC",
 		DateTimeOffset? start = null,
 		DateTimeOffset? end = null,
-    string? description = null
+    string? description = "Don't forget the mat!"
     ) {
 
     var s = start ?? new DateTimeOffset(2025, 6, 1, 9, 0, 0, TimeSpan.Zero);
@@ -93,10 +113,11 @@ public abstract class RecurrentEventTestBase {
     var responseDto = await _recurrentEventService.CreateRecurrentEventAsync(requestDto, _creatorProfile);
 
     var masterEvent = await _dbService.RetrieveByIdAsync<RecurrentEvent>(CollectionName.RecurrentEvents, responseDto.Id);
-    return masterEvent;
+		var profileRecurrentEvent = await GetMasterProfileEvent(masterEvent.Id);
+		return (masterEvent, profileRecurrentEvent);
   }
 
-  protected async Task<RetrieveEventResponseDto> BuildDetachedEvent(
+  protected async Task<(RetrieveEventResponseDto, ProfileEvent)> BuildDetachedEvent(
     DateTimeOffset time,
     string masterId,
     string? title = null,
@@ -122,12 +143,13 @@ public abstract class RecurrentEventTestBase {
 		Validator.ValidateObject(updateDto, new ValidationContext(updateDto), validateAllProperties: true);
 
     var detached = await _recurrentUpdateService.UpdateSingleInstance(updateDto, _creatorProfile);
-    return detached;
+		var profileEvent = await GetProfileEvent(detached.Id);
+    return (detached, profileEvent);
   }
 
   protected static UpdateRecurrentEventRequestDto GetUpdateDto(
     ObjectId masterId,
-    DateTimeOffset startTime,
+    DateTimeOffset eventStartTime,
     RecurrentUpdateType recurrentUpdateType,
     string? title = null,
     string? description = null,
@@ -135,7 +157,7 @@ public abstract class RecurrentEventTestBase {
     DateTimeOffset? endTime = null,
     string? recurrenceRule = null
   ){
-    var datePart = startTime.ToString("yyyyMMddTHHmmssZ");
+    var datePart = eventStartTime.ToString("yyyyMMddTHHmmssZ");
     var instanceId = $"{masterId}_{datePart}";
 
     var updateDto = new UpdateRecurrentEventRequestDto {
@@ -215,61 +237,6 @@ public abstract class RecurrentEventTestBase {
     profileEvent.Role.Should().Be(oldProfileEvent.Role);
   }
 
-  protected async Task AssertDetached(
-    string eventId,
-    string title,
-    DateTimeOffset startTime,
-    DateTimeOffset endTime,
-    string masterEventId,
-    string RecurrencyInstanceId,
-    string description,
-    bool confirmed,
-    EventRole role
-  ) {
-    var detachedEvent = await _dbService.RetrieveByIdAsync<Event>(
-      CollectionName.Events,
-      eventId
-    );
-
-    detachedEvent.Should().NotBeNull();
-    detachedEvent.Title.Should().Be(title);
-    detachedEvent.StartTime.Should().Be(startTime);
-    detachedEvent.EndTime.Should().Be(endTime);
-    detachedEvent.MasterEventId.Should().Be(new ObjectId(masterEventId));
-    detachedEvent.RecurrencyInstanceId.Should().Be(RecurrencyInstanceId);
-    detachedEvent.DetachedInstance.Should().Be(true);
-
-    var detachedDetails = await _dbService.RetrieveAsync(
-      CollectionName.EventDetails,
-      Builders<EventDetails>.Filter.Eq("eventId", detachedEvent.Id)
-    );
-    detachedDetails.Should().NotBeNull();
-    detachedDetails.Description.Should().Be(description);
-
-    var detachedEventProfile = await _dbService.RetrieveMultipleAsync(
-      CollectionName.EventProfiles,
-      Builders<EventProfile>.Filter.And(
-        Builders<EventProfile>.Filter.Eq(ep => ep.EventId, new ObjectId(eventId)),
-        Builders<EventProfile>.Filter.Eq(ep => ep.ProfileId, _creatorProfile.Id)
-      )
-    );
-    detachedEventProfile.Should().NotBeNull();
-    detachedEventProfile.Count.Should().Be(1);
-
-    var detachedProfileEvent =await _dbService.RetrieveMultipleAsync(
-      CollectionName.ProfileEvents,
-      Builders<ProfileEvent>.Filter.And(
-        Builders<ProfileEvent>.Filter.Eq(pe => pe.EventId, detachedEvent.Id),
-        Builders<ProfileEvent>.Filter.Eq(pe => pe.ProfileId, _creatorProfile.Id)
-      )
-    );
-    detachedProfileEvent.Count.Should().Be(1);
-    detachedProfileEvent.First().Confirmed.Should().Be(confirmed);
-    detachedProfileEvent.First().EventStartTime.Should().Be(detachedEvent.StartTime);
-    detachedProfileEvent.First().EventEndTime.Should().Be(detachedEvent.EndTime);
-    detachedProfileEvent.First().Role.Should().Be(role);
-  }
-
   protected async Task AssertDetachedInstancesAndCollection(
     string masterId,
     params (
@@ -278,6 +245,8 @@ public abstract class RecurrentEventTestBase {
       DateTimeOffset startTime,
       DateTimeOffset endTime,
       string recurrencyInstanceId,
+			bool confirmed,
+			EventRole role,
       string? description
       )[] expectedInstances
   ) {
@@ -287,16 +256,18 @@ public abstract class RecurrentEventTestBase {
     );
     detachedList.Should().NotBeNull();
 
-    var oldEventIds = detachedList.Instances.Select(i => i.EventId).ToHashSet();
     var detachedEvents = await _dbService.RetrieveMultipleByIdAsync<Event>(
       CollectionName.Events,
-      oldEventIds
+      detachedList.Instances.Select(i => i.EventId).ToHashSet()
     );
 
     detachedEvents.Count.Should().Be(expectedInstances.Length);
 
-    foreach(var (eventId, title, startTime, endTime, recurrencyInstanceId, description) in expectedInstances) {
-      var dbEvent = detachedEvents.First( e => e.Id == new ObjectId(eventId));
+    foreach(var (eventId, title, startTime, endTime, recurrencyInstanceId, confirmed, role, description) in expectedInstances) {
+      var dbEvents = detachedEvents.Where( e => e.Id == new ObjectId(eventId));
+			dbEvents.Count().Should().Be(1);
+
+			var dbEvent = dbEvents.First();
       dbEvent.Title.Should().Be(title);
       dbEvent.StartTime.Should().Be(startTime);
       dbEvent.EndTime.Should().Be(endTime);
@@ -309,8 +280,20 @@ public abstract class RecurrentEventTestBase {
           CollectionName.EventDetails,
           Builders<EventDetails>.Filter.Eq("eventId", dbEvent.Id)
         );
+				detachedDetails.Should().NotBeNull();
         detachedDetails.Description.Should().Be(description);
       }
+
+			var detachedEventProfile = await GetMultipleEventProfiles(eventId);
+			detachedEventProfile.Should().NotBeNull();
+			detachedEventProfile.Count.Should().Be(1);
+
+			var detachedPE = await GetMultipleProfileEvents(eventId);
+			detachedPE.Count.Should().Be(1);
+			detachedPE.First().Confirmed.Should().Be(confirmed);
+			detachedPE.First().EventStartTime.Should().Be(dbEvent.StartTime);
+			detachedPE.First().EventEndTime.Should().Be(dbEvent.EndTime);
+			detachedPE.First().Role.Should().Be(role);
 
       detachedList.Instances.Should().ContainSingle(i => i.RecurrencyId == recurrencyInstanceId);
       detachedList.Instances.Should().ContainSingle(i => i.EventId == dbEvent.Id);

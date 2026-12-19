@@ -51,20 +51,14 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 		// ARRANGE
 		var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
-		var master = await BuildMasterAsync(
-			"Weekly Yoga",
-			"FREQ=WEEKLY;INTERVAL=1",
-			"UTC",
-			startTime,
-			startTime.AddHours(1)
-		);
+		var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
 		var datePart = startTime.AddDays(21).ToString("yyyyMMddTHHmmssZ");
-		var instanceId = $"{master.Id}_{datePart}";
+		var instanceId = $"{oldMaster.Id}_{datePart}";
 
 		var updateDto = new UpdateRecurrentEventRequestDto {
 			UpdateType = RecurrentUpdateType.ThisInstance,
-			MasterEventId = master.Id.ToString(),
+			MasterEventId = oldMaster.Id.ToString(),
 			InstanceId = instanceId
 		};
 
@@ -73,7 +67,7 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 
 		var updateDto3 = new UpdateRecurrentEventRequestDto {
 			UpdateType = RecurrentUpdateType.ThisInstance,
-			MasterEventId = master.Id.ToString(),
+			MasterEventId = oldMaster.Id.ToString(),
 			InstanceId = instanceId,
 			StartTime = startTime.AddDays(21),
 			EndTime = startTime.AddDays(21).AddHours(1)
@@ -84,7 +78,7 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 
 		var updateDto4 = new UpdateRecurrentEventRequestDto {
 			UpdateType = RecurrentUpdateType.ThisInstance,
-			MasterEventId = master.Id.ToString().ToString(),
+			MasterEventId = oldMaster.Id.ToString().ToString(),
 			InstanceId = instanceId,
 			StartTime = null,
 			EndTime = startTime.AddDays(21).AddHours(1)
@@ -95,7 +89,7 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 
 		var updateDto5 = new UpdateRecurrentEventRequestDto {
 			UpdateType = RecurrentUpdateType.ThisInstance,
-			MasterEventId = master.Id.ToString().ToString(),
+			MasterEventId = oldMaster.Id.ToString().ToString(),
 			InstanceId = instanceId,
 			StartTime = startTime.AddDays(21),
 			EndTime = null
@@ -110,13 +104,7 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 		// ARRANGE
 		var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
-		var master = await BuildMasterAsync(
-			"Weekly Yoga",
-			"FREQ=WEEKLY;INTERVAL=1",
-			"UTC",
-			startTime,
-			startTime.AddHours(1)
-		);
+		var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
 		await Assert.ThrowsAsync<ValidationException>(() => BuildDetachedEvent(startTime, ObjectId.GenerateNewId().ToString(), title: ""));
 	}
@@ -126,13 +114,7 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 		// ARRANGE
 		var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
-		var master = await BuildMasterAsync(
-			"Weekly Yoga",
-			"FREQ=WEEKLY;INTERVAL=1",
-			"UTC",
-			startTime,
-			startTime.AddHours(1)
-		);
+		var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
 		// only start
 		await Assert.ThrowsAsync<ValidationException>(() => BuildDetachedEvent(startTime, ObjectId.GenerateNewId().ToString(), updateStartTime: startTime.AddHours(4)));
@@ -160,41 +142,22 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 	public async Task CreateDetachedFirstInstance_ShouldSucceed_WithNewTitle() {
 		var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
-		var master = await BuildMasterAsync(
-			"Weekly Yoga",
-			"FREQ=WEEKLY;INTERVAL=1",
-			"UTC",
-			startTime,
-			startTime.AddHours(1),
-			description: "Don't forget the mat!"
-		);
-
-		var masterProfileEvent = await GetMasterProfileEvent(master.Id);
+		var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
 		// ACT
-		var detachedEvent = await BuildDetachedEvent(startTime, master.Id.ToString(), title: "Modified Yoga Session");
+		var (detachedEvent, profileEvent) = await BuildDetachedEvent(startTime, oldMaster.Id.ToString(), title: "Modified Yoga Session");
 
-		// ASSERT: The Event document
-		await AssertDetached(
-			detachedEvent.Id,
-			"Modified Yoga Session",
-			master.StartTime,
-			master.EndTime,
-			master.Id.ToString(),
-			detachedEvent.RecurrencyInstanceId!,
-			"Don't forget the mat!",
-			masterProfileEvent.Confirmed,
-			masterProfileEvent.Role
-		);
-
+		// ASSERT
 		await AssertDetachedInstancesAndCollection(
-			master.Id.ToString(),
+			oldMaster.Id.ToString(),
 			(
 				detachedEvent.Id,
 			  "Modified Yoga Session",
-				master.StartTime,
-				master.EndTime,
+				oldMaster.StartTime,
+				oldMaster.EndTime,
 				detachedEvent.RecurrencyInstanceId!,
+				profileEvent.Confirmed,
+				profileEvent.Role,
 				"Don't forget the mat!"
 			)
 		);
@@ -205,30 +168,24 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 		// 1. ARRANGE: Create a Master Recurrent Event
 		var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
-		var master = await BuildMasterAsync(
-			"Weekly Yoga",
-			"FREQ=WEEKLY;INTERVAL=1",
-			"UTC",
-			startTime,
-			startTime.AddHours(1),
-			description: "Don't forget the mat!"
-		);
-
-		var masterProfileEvent = await GetMasterProfileEvent(master.Id);
+		var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
 		// ACT
-		var detachedEvent = await BuildDetachedEvent(startTime, master.Id.ToString(), description: "Bring your own mat today!");
+		var (detachedEvent, profileEvent) = await BuildDetachedEvent(startTime, oldMaster.Id.ToString(), description: "Bring your own mat today!");
 
-		await AssertDetached(
-			detachedEvent.Id,
-			"Weekly Yoga",
-			master.StartTime,
-			master.EndTime,
-			master.Id.ToString(),
-			detachedEvent.RecurrencyInstanceId!,
-			"Bring your own mat today!",
-			masterProfileEvent.Confirmed,
-			masterProfileEvent.Role
+		// ASSERT
+		await AssertDetachedInstancesAndCollection(
+			oldMaster.Id.ToString(),
+			(
+				detachedEvent.Id,
+			  "Weekly Yoga",
+				oldMaster.StartTime,
+				oldMaster.EndTime,
+				detachedEvent.RecurrencyInstanceId!,
+				oldMasterProfileEvent.Confirmed,
+				oldMasterProfileEvent.Role,
+				"Bring your own mat today!"
+			)
 		);
 	}
 
@@ -236,52 +193,32 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 	public async Task CreateDetachedFirstInstance_ShouldSucceed_WithTimeUpdate() {
 		var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
-		var master = await BuildMasterAsync(
-			"Weekly Yoga",
-			"FREQ=WEEKLY;INTERVAL=1",
-			"UTC",
-			startTime,
-			startTime.AddHours(1),
-			description: "Don't forget the mat!"
-		);
-
-		var masterProfileEvent = await GetMasterProfileEvent(master.Id);
+		var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
 		// ACT
-		var detachedEvent = await BuildDetachedEvent(startTime, master.Id.ToString(), updateStartTime: startTime.AddHours(4), endTime: startTime.AddHours(5));
+		var (detachedEvent, profileEvent) = await BuildDetachedEvent(startTime, oldMaster.Id.ToString(), updateStartTime: startTime.AddHours(4), endTime: startTime.AddHours(5));
 
-		// ASSERT: The Event document
-		await AssertDetached(
-			detachedEvent.Id,
-			"Weekly Yoga",
-			startTime.AddHours(4),
-			startTime.AddHours(5),
-			master.Id.ToString(),
-			detachedEvent.RecurrencyInstanceId!,
-			"Don't forget the mat!",
-			masterProfileEvent.Confirmed,
-			masterProfileEvent.Role
-		);
-
-		// ASSERT: DetachedInstances Collection
+		// ASSERT
 		await AssertDetachedInstancesAndCollection(
-			master.Id.ToString(),
+			oldMaster.Id.ToString(),
 			(
-				detachedEvent.Id,
+				detachedEvent.Id.ToString(),
 			  "Weekly Yoga",
 				startTime.AddHours(4),
 				startTime.AddHours(5),
 				detachedEvent.RecurrencyInstanceId!,
+				oldMasterProfileEvent.Confirmed,
+				oldMasterProfileEvent.Role,
 				"Don't forget the mat!"
 			)
 		);
 
 		var masterEventAfter = await _dbService.RetrieveAsync(
 			CollectionName.RecurrentEvents,
-			Builders<RecurrentEvent>.Filter.Eq(m => m.Id, new ObjectId(master.Id.ToString()))
+			Builders<RecurrentEvent>.Filter.Eq(m => m.Id, new ObjectId(oldMaster.Id.ToString()))
 		);
-		masterEventAfter.StartTime.Should().Be(master.StartTime);
-		masterEventAfter.EndTime.Should().Be(master.EndTime);
+		masterEventAfter.StartTime.Should().Be(oldMaster.StartTime);
+		masterEventAfter.EndTime.Should().Be(oldMaster.EndTime);
 	}
 
 	#endregion
@@ -292,42 +229,22 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 	public async Task CreateDetachedNotFirstInstance_ShouldSucceed_WithNewTitle() {
 		var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
-		var master = await BuildMasterAsync(
-			"Weekly Yoga",
-			"FREQ=WEEKLY;INTERVAL=1",
-			"UTC",
-			startTime,
-			startTime.AddHours(1),
-			description: "Don't forget the mat!"
-		);
-
-		var masterProfileEvent = await GetMasterProfileEvent(master.Id);
+		var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
 		// ACT
-		var detachedEvent = await BuildDetachedEvent(startTime.AddDays(14), master.Id.ToString(), title: "Modified Yoga Session");
+		var (detachedEvent, profileEvent) = await BuildDetachedEvent(startTime.AddDays(14), oldMaster.Id.ToString(), title: "Modified Yoga Session");
 
-		// ASSERT: The Event document
-		await AssertDetached(
-			detachedEvent.Id,
-			"Modified Yoga Session",
-			master.StartTime.AddDays(14),
-			master.EndTime.AddDays(14),
-			master.Id.ToString(),
-			detachedEvent.RecurrencyInstanceId!,
-			"Don't forget the mat!",
-			masterProfileEvent.Confirmed,
-			masterProfileEvent.Role
-		);
-
-		// ASSERT: DetachedInstances Collection
+		// ASSERT
 		await AssertDetachedInstancesAndCollection(
-			master.Id.ToString(),
+			oldMaster.Id.ToString(),
 			(
 				detachedEvent.Id,
 				"Modified Yoga Session",
-				master.StartTime.AddDays(14),
-				master.EndTime.AddDays(14),
+				oldMaster.StartTime.AddDays(14),
+				oldMaster.EndTime.AddDays(14),
 				detachedEvent.RecurrencyInstanceId!,
+				oldMasterProfileEvent.Confirmed,
+				oldMasterProfileEvent.Role,
 				"Don't forget the mat!"
 			)
 		);
@@ -335,32 +252,26 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 
 	[SkippableFact]
 	public async Task CreateDetachedNotFirstInstance_ShouldSucceed_WithNewDescription() {
-		// 1. ARRANGE: Create a Master Recurrent Event
 		var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
-		var master = await BuildMasterAsync(
-			"Weekly Yoga",
-			"FREQ=WEEKLY;INTERVAL=1",
-			"UTC",
-			startTime,
-			startTime.AddHours(1),
-			description: "Don't forget the mat!"
-		);
+		var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
-		var masterProfileEvent = await GetMasterProfileEvent(master.Id);
+		// ACT
+		var (detachedEvent, profileEvent) = await BuildDetachedEvent(startTime.AddDays(14), oldMaster.Id.ToString(), description: "Bring your own mat today!");
 
-		var detachedEvent = await BuildDetachedEvent(startTime.AddDays(14), master.Id.ToString(), description: "Bring your own mat today!");
-
-		await AssertDetached(
-			detachedEvent.Id,
-			"Weekly Yoga",
-			master.StartTime.AddDays(14),
-			master.EndTime.AddDays(14),
-			master.Id.ToString(),
-			detachedEvent.RecurrencyInstanceId!,
-			"Bring your own mat today!",
-			masterProfileEvent.Confirmed,
-			masterProfileEvent.Role
+		// ASSERT
+		await AssertDetachedInstancesAndCollection(
+			oldMaster.Id.ToString(),
+			(
+				detachedEvent.Id,
+				"Modified Yoga Session",
+				oldMaster.StartTime.AddDays(14),
+				oldMaster.EndTime.AddDays(14),
+				detachedEvent.RecurrencyInstanceId!,
+				oldMasterProfileEvent.Confirmed,
+				oldMasterProfileEvent.Role,
+				"Bring your own mat today!"
+			)
 		);
 	}
 
@@ -368,52 +279,32 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 	public async Task CreateDetachedNotFirstInstance_ShouldSucceed_WithTimeUpdate() {
 		var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
-		var master = await BuildMasterAsync(
-			"Weekly Yoga",
-			"FREQ=WEEKLY;INTERVAL=1",
-			"UTC",
-			startTime,
-			startTime.AddHours(1),
-			description: "Don't forget the mat!"
-		);
-
-		var masterProfileEvent = await GetMasterProfileEvent(master.Id);
+		var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
 		// ACT
-		var detachedEvent = await BuildDetachedEvent(startTime.AddDays(14), master.Id.ToString(), updateStartTime: startTime.AddDays(14).AddHours(4), endTime: startTime.AddDays(14).AddHours(5));
+		var (detachedEvent, profileEvent) = await BuildDetachedEvent(startTime.AddDays(14), oldMaster.Id.ToString(), updateStartTime: startTime.AddDays(14).AddHours(4), endTime: startTime.AddDays(14).AddHours(5));
 
-		// ASSERT: The Event document
-		await AssertDetached(
-			detachedEvent.Id,
-			"Weekly Yoga",
-			startTime.AddDays(14).AddHours(4),
-			startTime.AddDays(14).AddHours(5),
-			master.Id.ToString(),
-			detachedEvent.RecurrencyInstanceId!,
-			"Don't forget the mat!",
-			masterProfileEvent.Confirmed,
-			masterProfileEvent.Role
-		);
-
-		// ASSERT: DetachedInstances Collection
+		// ASSERT
 		await AssertDetachedInstancesAndCollection(
-			master.Id.ToString(),
+			oldMaster.Id.ToString(),
 			(
 				detachedEvent.Id,
-			  "Weekly Yoga",
-				startTime.AddDays(14).AddHours(4),
-				startTime.AddDays(14).AddHours(5),
+				"Weekly Yoga",
+				oldMaster.StartTime.AddDays(14).AddHours(4),
+				oldMaster.EndTime.AddDays(14).AddHours(5),
 				detachedEvent.RecurrencyInstanceId!,
+				oldMasterProfileEvent.Confirmed,
+				oldMasterProfileEvent.Role,
 				"Don't forget the mat!"
 			)
 		);
 
 		var masterEventAfter = await _dbService.RetrieveAsync(
 			CollectionName.RecurrentEvents,
-			Builders<RecurrentEvent>.Filter.Eq(m => m.Id, new ObjectId(master.Id.ToString()))
+			Builders<RecurrentEvent>.Filter.Eq(m => m.Id, new ObjectId(oldMaster.Id.ToString()))
 		);
-		masterEventAfter.StartTime.Should().Be(master.StartTime);
-		masterEventAfter.EndTime.Should().Be(master.EndTime);
+		masterEventAfter.StartTime.Should().Be(oldMaster.StartTime);
+		masterEventAfter.EndTime.Should().Be(oldMaster.EndTime);
 	}
 
 	#endregion
@@ -428,50 +319,31 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 	public async Task UpdateDetachedFirstInstance_ShouldSucceed_WithNewTitle() {
 		var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
-		var master = await BuildMasterAsync(
-			"Weekly Yoga",
-			"FREQ=WEEKLY;INTERVAL=1",
-			"UTC",
-			startTime,
-			startTime.AddHours(1),
-			description: "Don't forget the mat!"
-		);
+		var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
-		var previousEvent = await BuildDetachedEvent(startTime, master.Id.ToString(), "Created Yoga Session");
-		var previousProfileEvent = await GetProfileEvent(previousEvent.Id);
+		await BuildDetachedEvent(startTime, oldMaster.Id.ToString(), "Created Yoga Session");
 
-		var updateDto = new UpdateRecurrentEventRequestDto {
-			UpdateType = RecurrentUpdateType.ThisInstance,
-			MasterEventId = master.Id.ToString().ToString(),
-			InstanceId = previousEvent.Id,
-			Title = "Modified Yoga Session"
-		};
+		var updateDto = GetUpdateDto(
+      oldMaster.Id,
+      startTime,
+      RecurrentUpdateType.ThisInstance,
+      title: "Modified Yoga Session"
+    );
 
 		// ACT
 		var detachedEvent = await _recurrentUpdateService.UpdateSingleInstance(updateDto, _creatorProfile);
 
-		// ASSERT: The Event document
-		await AssertDetached(
-			detachedEvent.Id,
-			"Modified Yoga Session",
-			master.StartTime,
-			master.EndTime,
-			master.Id.ToString(),
-			detachedEvent.RecurrencyInstanceId!,
-			"Don't forget the mat!",
-			previousProfileEvent.Confirmed,
-			previousProfileEvent.Role
-		);
-
-		// ASSERT: DetachedInstances Collection
+		// ASSERT
 		await AssertDetachedInstancesAndCollection(
-			master.Id.ToString(),
+			oldMaster.Id.ToString(),
 			(
 				detachedEvent.Id,
 			  "Modified Yoga Session",
-				master.StartTime,
-				master.EndTime,
+				oldMaster.StartTime,
+				oldMaster.EndTime,
 				detachedEvent.RecurrencyInstanceId!,
+				oldMasterProfileEvent.Confirmed,
+				oldMasterProfileEvent.Role,
 				"Don't forget the mat!"
 			)
 		);
@@ -481,50 +353,31 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 	public async Task UpdateDetachedFirstInstance_ShouldSucceed_WithNewDescription() {
 		var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
-		var master = await BuildMasterAsync(
-			"Weekly Yoga",
-			"FREQ=WEEKLY;INTERVAL=1",
-			"UTC",
-			startTime,
-			startTime.AddHours(1),
-			description: "Don't forget the mat!"
-		);
+		var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
-		var previousEvent = await BuildDetachedEvent(startTime, master.Id.ToString(), description: "description");
-		var previousProfileEvent = await GetProfileEvent(previousEvent.Id);
+		await BuildDetachedEvent(startTime, oldMaster.Id.ToString(), "Created Yoga Session");
 
-		var updateDto = new UpdateRecurrentEventRequestDto {
-			UpdateType = RecurrentUpdateType.ThisInstance,
-			MasterEventId = master.Id.ToString().ToString(),
-			InstanceId = previousEvent.Id,
-			Description = "Bring your own mat today!"
-		};
+		var updateDto = GetUpdateDto(
+      oldMaster.Id,
+      startTime,
+      RecurrentUpdateType.ThisInstance,
+      description: "Bring your own mat today!"
+    );
 
 		// ACT
-		var detachedEvent =await _recurrentUpdateService.UpdateSingleInstance(updateDto, _creatorProfile);
+		var detachedEvent = await _recurrentUpdateService.UpdateSingleInstance(updateDto, _creatorProfile);
 
-		// ASSERT: The Event document
-		await AssertDetached(
-			detachedEvent.Id,
-			"Weekly Yoga",
-			master.StartTime,
-			master.EndTime,
-			master.Id.ToString(),
-			detachedEvent.RecurrencyInstanceId!,
-			"Bring your own mat today!",
-			previousProfileEvent.Confirmed,
-			previousProfileEvent.Role
-		);
-
-		// ASSERT: DetachedInstances Collection
+		// ASSERT
 		await AssertDetachedInstancesAndCollection(
-			master.Id.ToString(),
+			oldMaster.Id.ToString(),
 			(
 				detachedEvent.Id,
 			  "Weekly Yoga",
-				master.StartTime,
-				master.EndTime,
+				oldMaster.StartTime,
+				oldMaster.EndTime,
 				detachedEvent.RecurrencyInstanceId!,
+				oldMasterProfileEvent.Confirmed,
+				oldMasterProfileEvent.Role,
 				"Bring your own mat today!"
 			)
 		);
@@ -534,61 +387,42 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 	public async Task UpdateDetachedFirstInstance_ShouldSucceed_WithTimeUpdate() {
 		var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
-		var master = await BuildMasterAsync(
-			"Weekly Yoga",
-			"FREQ=WEEKLY;INTERVAL=1",
-			"UTC",
-			startTime,
-			startTime.AddHours(1),
-			description: "Don't forget the mat!"
-		);
+		var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
-		var previousEvent = await BuildDetachedEvent(startTime, master.Id.ToString(), "Both time update");
-		var previousProfileEvent = await GetProfileEvent(previousEvent.Id);
+		await BuildDetachedEvent(startTime, oldMaster.Id.ToString(), "Both time update");
 
-		var updateDto = new UpdateRecurrentEventRequestDto {
-			UpdateType = RecurrentUpdateType.ThisInstance,
-			MasterEventId = master.Id.ToString().ToString(),
-			InstanceId = previousEvent.Id,
-			StartTime = startTime.AddHours(4),
-			EndTime = startTime.AddHours(5)
-		};
+		var updateDto = GetUpdateDto(
+      oldMaster.Id,
+      startTime,
+      RecurrentUpdateType.ThisInstance,
+			updateStartTime: startTime.AddHours(4),
+			endTime: startTime.AddHours(5)
+    );
 
 		// ACT
 		var detachedEvent = await _recurrentUpdateService.UpdateSingleInstance(updateDto, _creatorProfile);
 
-		// ASSERT: The Event document
-		await AssertDetached(
-			detachedEvent.Id,
-			"Both time update",
-			startTime.AddHours(4),
-			startTime.AddHours(5),
-			master.Id.ToString(),
-			detachedEvent.RecurrencyInstanceId!,
-			"Don't forget the mat!",
-			previousProfileEvent.Confirmed,
-			previousProfileEvent.Role
-		);
-
-		// ASSERT: DetachedInstances Collection
+		// ASSERT
 		await AssertDetachedInstancesAndCollection(
-			master.Id.ToString(),
+			oldMaster.Id.ToString(),
 			(
 				detachedEvent.Id,
 			  "Both time update",
 				startTime.AddHours(4),
 				startTime.AddHours(5),
 				detachedEvent.RecurrencyInstanceId!,
+				oldMasterProfileEvent.Confirmed,
+				oldMasterProfileEvent.Role,
 				"Don't forget the mat!"
 			)
 		);
 
 		var masterEventAfter = await _dbService.RetrieveAsync(
 			CollectionName.RecurrentEvents,
-			Builders<RecurrentEvent>.Filter.Eq(m => m.Id, new ObjectId(master.Id.ToString()))
+			Builders<RecurrentEvent>.Filter.Eq(m => m.Id, new ObjectId(oldMaster.Id.ToString()))
 		);
-		masterEventAfter.StartTime.Should().Be(master.StartTime);
-		masterEventAfter.EndTime.Should().Be(master.EndTime);
+		masterEventAfter.StartTime.Should().Be(oldMaster.StartTime);
+		masterEventAfter.EndTime.Should().Be(oldMaster.EndTime);
 	}
 
 	#endregion
@@ -599,49 +433,28 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 	public async Task UpdateDetachedNotFirstInstance_ShouldSucceed_WithNewTitle() {
 		var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
-		var master = await BuildMasterAsync(
-			"Weekly Yoga",
-			"FREQ=WEEKLY;INTERVAL=1",
-			"UTC",
-			startTime,
-			startTime.AddHours(1),
-			description: "Don't forget the mat!"
-		);
+		var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
-		var previousEvent = await BuildDetachedEvent( startTime.AddDays(14), master.Id.ToString(), title: "Created Yoga Session");
-		var previousProfileEvent = await GetProfileEvent(previousEvent.Id);
+		var(previousEvent, profileEvent) = await BuildDetachedEvent(startTime.AddDays(14), oldMaster.Id.ToString(), "Created Yoga Session");
 
-		var updateDto = new UpdateRecurrentEventRequestDto {
-			UpdateType = RecurrentUpdateType.ThisInstance,
-			MasterEventId = master.Id.ToString().ToString(),
-			InstanceId = previousEvent.Id,
-			Title = "Modified Yoga Session"
-		};
+		var updateDto = GetUpdateDto(oldMaster.Id, startTime, RecurrentUpdateType.ThisInstance,
+      title: "Modified Yoga Session"
+    );
 
 		// ACT
-		await _recurrentUpdateService.UpdateSingleInstance(updateDto, _creatorProfile);
+		var detachedEvent = await _recurrentUpdateService.UpdateSingleInstance(updateDto, _creatorProfile);
 
 		// ASSERT
-		await AssertDetached(
-			previousEvent.Id,
-			"Modified Yoga Session",
-			startTime.AddDays(14),
-			startTime.AddDays(14).AddHours(1),
-			master.Id.ToString(),
-			previousEvent.RecurrencyInstanceId!,
-			"Don't forget the mat!",
-			previousProfileEvent.Confirmed,
-			previousProfileEvent.Role
-		);
-
 		await AssertDetachedInstancesAndCollection(
-			master.Id.ToString(),
+			oldMaster.Id.ToString(),
 			(
-				previousEvent.Id,
+				detachedEvent.Id,
 				"Modified Yoga Session",
 				startTime.AddDays(14),
 				startTime.AddDays(14).AddHours(1),
 				previousEvent.RecurrencyInstanceId!,
+				oldMasterProfileEvent.Confirmed,
+				oldMasterProfileEvent.Role,
 				"Don't forget the mat!"
 			)
 		);
@@ -651,48 +464,27 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 	public async Task UpdateDetachedNotFirstInstance_ShouldSucceed_WithNewDescription() {
 		var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
-		var master = await BuildMasterAsync(
-			"Weekly Yoga",
-			"FREQ=WEEKLY;INTERVAL=1",
-			"UTC",
-			startTime,
-			startTime.AddHours(1),
-			description: "Don't forget the mat!"
-		);
+		var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
-		var previousEvent = await BuildDetachedEvent(startTime.AddDays(14), master.Id.ToString(), description: "Description");
-		var previousProfileEvent = await GetProfileEvent(previousEvent.Id);
+		var(previousEvent, profileEvent) = await BuildDetachedEvent(startTime.AddDays(14), oldMaster.Id.ToString(), "Created Yoga Session");
 
-		var updateDto = new UpdateRecurrentEventRequestDto {
-			UpdateType = RecurrentUpdateType.ThisInstance,
-			MasterEventId = master.Id.ToString().ToString(),
-			InstanceId = previousEvent.Id,
-			Description = "Bring your own mat today!"
-		};
+		var updateDto = GetUpdateDto(oldMaster.Id, startTime, RecurrentUpdateType.ThisInstance,
+      description: "Bring your own mat today!"
+    );
 
 		// ACT
-		await _recurrentUpdateService.UpdateSingleInstance(updateDto, _creatorProfile);
-
-		await AssertDetached(
-			previousEvent.Id,
-			"Weekly Yoga",
-			startTime.AddDays(14),
-			startTime.AddDays(14).AddHours(1),
-			master.Id.ToString(),
-			previousEvent.RecurrencyInstanceId!,
-			"Bring your own mat today!",
-			previousProfileEvent.Confirmed,
-			previousProfileEvent.Role
-		);
+		var detachedEvent = await _recurrentUpdateService.UpdateSingleInstance(updateDto, _creatorProfile);
 
 		await AssertDetachedInstancesAndCollection(
-			master.Id.ToString(),
+			oldMaster.Id.ToString(),
 			(
-				previousEvent.Id,
+				detachedEvent.Id,
 				"Weekly Yoga",
 				startTime.AddDays(14),
 				startTime.AddDays(14).AddHours(1),
 				previousEvent.RecurrencyInstanceId!,
+				oldMasterProfileEvent.Confirmed,
+				oldMasterProfileEvent.Role,
 				"Bring your own mat today!"
 			)
 		);
@@ -700,65 +492,42 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 
 	[SkippableFact]
 	public async Task UpdateDetachedNotFirstInstance_ShouldSucceed_WithTimeUpdate() {
-				var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
+		var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
-		var master = await BuildMasterAsync(
-			"Weekly Yoga",
-			"FREQ=WEEKLY;INTERVAL=1",
-			"UTC",
-			startTime,
-			startTime.AddHours(1),
-			description: "Don't forget the mat!"
-		);
+		var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
-		var previousEvent = await BuildDetachedEvent(startTime.AddDays(14), master.Id.ToString(), "Both time update");
-		var previousProfileEvent = await GetProfileEvent(previousEvent.Id);
+		var(previousEvent, profileEvent) = await BuildDetachedEvent(startTime.AddDays(14), oldMaster.Id.ToString(), "Created Yoga Session");
 
-		var updateDto = new UpdateRecurrentEventRequestDto {
-			UpdateType = RecurrentUpdateType.ThisInstance,
-			MasterEventId = master.Id.ToString().ToString(),
-			InstanceId = previousEvent.Id,
-			StartTime = startTime.AddDays(14).AddHours(4),
-			EndTime = startTime.AddDays(14).AddHours(5)
-		};
+		var updateDto = GetUpdateDto(oldMaster.Id, startTime, RecurrentUpdateType.ThisInstance,
+      updateStartTime: startTime.AddDays(14).AddHours(4),
+			endTime: startTime.AddDays(14).AddHours(5)
+    );
 
 		// ACT
 		var detachedEvent = await _recurrentUpdateService.UpdateSingleInstance(updateDto, _creatorProfile);
 
-		// ASSERT: The Event document
-		await AssertDetached(
-			detachedEvent.Id,
-			"Both time update",
-			startTime.AddDays(14).AddHours(4),
-			startTime.AddDays(14).AddHours(5),
-			master.Id.ToString(),
-			detachedEvent.RecurrencyInstanceId!,
-			"Don't forget the mat!",
-			previousProfileEvent.Confirmed,
-			previousProfileEvent.Role
-		);
-
-		// ASSERT: DetachedInstances Collection
+		// ASSERT
 		await AssertDetachedInstancesAndCollection(
-			master.Id.ToString(),
+			oldMaster.Id.ToString(),
 			(
 				detachedEvent.Id,
 			  "Both time update",
 				startTime.AddDays(14).AddHours(4),
 				startTime.AddDays(14).AddHours(5),
-				detachedEvent.RecurrencyInstanceId!,
+				previousEvent.RecurrencyInstanceId!,
+				oldMasterProfileEvent.Confirmed,
+				oldMasterProfileEvent.Role,
 				"Don't forget the mat!"
 			)
 		);
 
 		var masterEventAfter = await _dbService.RetrieveAsync(
 			CollectionName.RecurrentEvents,
-			Builders<RecurrentEvent>.Filter.Eq(m => m.Id, new ObjectId(master.Id.ToString()))
+			Builders<RecurrentEvent>.Filter.Eq(m => m.Id, new ObjectId(oldMaster.Id.ToString()))
 		);
-		masterEventAfter.StartTime.Should().Be(master.StartTime);
-		masterEventAfter.EndTime.Should().Be(master.EndTime);
+		masterEventAfter.StartTime.Should().Be(oldMaster.StartTime);
+		masterEventAfter.EndTime.Should().Be(oldMaster.EndTime);
 	}
-
 	#endregion
 
 	#endregion
