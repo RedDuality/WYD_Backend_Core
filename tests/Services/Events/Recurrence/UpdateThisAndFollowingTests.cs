@@ -18,60 +18,33 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
 
     [SkippableFact]
   public async Task UpdateThisAndFollowing_ShouldThrow_NoUpdatesWereMade() {
-    // ARRANGE
     var startTime = DateTimeOffset.UtcNow.AddHours(1);
 
-    var master = await BuildMasterAsync(
-      "Weekly Yoga",
-      "FREQ=WEEKLY;INTERVAL=1",
-      "UTC",
-      startTime,
-      startTime.AddHours(1)
-    );
+    var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
-    var updateDto = GetUpdateDto(
-      master.Id,
-      startTime.AddDays(21),
-      RecurrentUpdateType.ThisAndAllFollowing
-    );
+    var updateDto = GetUpdateDto(oldMaster.Id, startTime.AddDays(21),RecurrentUpdateType.ThisAndAllFollowing);
 
-    await Assert.ThrowsAsync<ArgumentException>(() =>
-      _recurrentUpdateService.UpdateRecurrentEvent(updateDto, _creatorProfile));
+    await Assert.ThrowsAsync<ArgumentException>(() => _recurrentUpdateService.UpdateRecurrentEvent(updateDto, _creatorProfile));
 
-    var updateDto1 = GetUpdateDto(
-      master.Id,
-      startTime.AddDays(21),
-      RecurrentUpdateType.ThisAndAllFollowing,
+    var updateDto1 = GetUpdateDto(oldMaster.Id, startTime.AddDays(21), RecurrentUpdateType.ThisAndAllFollowing,
       endTime: startTime.AddHours(1)
     );
 
-    await Assert.ThrowsAsync<ArgumentException>(() =>
-      _recurrentUpdateService.UpdateRecurrentEvent(updateDto1, _creatorProfile));
+    await Assert.ThrowsAsync<ArgumentException>(() => _recurrentUpdateService.UpdateRecurrentEvent(updateDto1, _creatorProfile));
   }
 
   [SkippableFact]
   public async Task UpdateThisAndFollowing_ShouldThrow_EmptyTitle() {
-    // ARRANGE
     var startTime = DateTimeOffset.UtcNow.AddHours(1);
 
-    var master = await BuildMasterAsync(
-        "Weekly Yoga",
-        "FREQ=WEEKLY;INTERVAL=1",
-        "UTC",
-        startTime,
-        startTime.AddHours(1)
-    );
+    var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
-    var updateDto = GetUpdateDto(
-      master.Id,
-      startTime.AddDays(21),
-      RecurrentUpdateType.ThisAndAllFollowing,
+    var updateDto = GetUpdateDto(oldMaster.Id, startTime.AddDays(21), RecurrentUpdateType.ThisAndAllFollowing,
       title: ""
     );
 
     // ACT & ASSERT
-    await Assert.ThrowsAsync<ArgumentException>(() =>
-        _recurrentUpdateService.UpdateRecurrentEvent(updateDto, _creatorProfile));
+    await Assert.ThrowsAsync<ArgumentException>(() => _recurrentUpdateService.UpdateRecurrentEvent(updateDto, _creatorProfile));
   }
 
   [SkippableFact]
@@ -79,131 +52,86 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     // ARRANGE
     var startTime = DateTimeOffset.UtcNow.AddHours(1);
 
-    var master = await BuildMasterAsync(
-      "Weekly Yoga",
-      "FREQ=WEEKLY;INTERVAL=1",
-      "UTC",
-      startTime,
-      startTime.AddHours(1)
-    );
+    var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
-
-    var datePart = startTime.ToString("yyyyMMddTHHmmssZ");
-    var instanceId = $"{master.Id}_{datePart}";
 
     // only start
-    var updateDto = GetUpdateDto(
-      master.Id,
-      startTime.AddDays(21),
-      RecurrentUpdateType.ThisAndAllFollowing,
-      updateStartTime: startTime.AddHours(4)
+    var updateDto = GetUpdateDto(oldMaster.Id, startTime.AddDays(21), RecurrentUpdateType.ThisAndAllFollowing,
+      updateStartTime: startTime.AddDays(21).AddHours(4)
     );
 
     // ACT & ASSERT
-    await Assert.ThrowsAsync<ArgumentException>(() =>
-      _recurrentUpdateService.UpdateRecurrentEvent(updateDto, _creatorProfile));
+    await Assert.ThrowsAsync<ArgumentException>(() => _recurrentUpdateService.UpdateRecurrentEvent(updateDto, _creatorProfile));
 
     //only end
-    var updateDto1 = new UpdateRecurrentEventRequestDto {
-      UpdateType = RecurrentUpdateType.ThisAndAllFollowing,
-      MasterEventId = master.Id.ToString(),
-      InstanceId = instanceId,
-      EndTime = startTime.AddHours(3)
-    };
+    var updateDto1 = GetUpdateDto(oldMaster.Id,	startTime.AddDays(21), RecurrentUpdateType.ThisAndAllFollowing,
+      endTime: startTime.AddDays(21).AddHours(3)
+		);
 
     // ACT & ASSERT
-    await Assert.ThrowsAsync<ArgumentException>(() =>
-      _recurrentUpdateService.UpdateRecurrentEvent(updateDto1, _creatorProfile));
+    await Assert.ThrowsAsync<ArgumentException>(() => _recurrentUpdateService.UpdateRecurrentEvent(updateDto1, _creatorProfile));
 
-    //end is before start
-    var updateDto2 = new UpdateRecurrentEventRequestDto {
-      UpdateType = RecurrentUpdateType.ThisAndAllFollowing,
-      MasterEventId = master.Id.ToString(),
-      InstanceId = instanceId,
-      StartTime = startTime,
-      EndTime = startTime.AddHours(-2)
-    };
+    //end is before start2
+    var updateDto2 = GetUpdateDto(oldMaster.Id, startTime.AddDays(21), RecurrentUpdateType.ThisAndAllFollowing,
+      updateStartTime: startTime.AddDays(21),
+      endTime: startTime.AddDays(21).AddHours(-2)
+		);
 
     // ACT & ASSERT
-    await Assert.ThrowsAsync<ArgumentException>(() =>
-      _recurrentUpdateService.UpdateRecurrentEvent(updateDto2, _creatorProfile));
+    await Assert.ThrowsAsync<ArgumentException>(() => _recurrentUpdateService.UpdateRecurrentEvent(updateDto2, _creatorProfile));
 
     //(only end) end is equal start
-    var updateDto3 = new UpdateRecurrentEventRequestDto {
-      UpdateType = RecurrentUpdateType.ThisAndAllFollowing,
-      MasterEventId = master.Id.ToString(),
-      InstanceId = instanceId,
-      StartTime = startTime,
-      EndTime = startTime
-    };
+    var updateDto3 = GetUpdateDto(oldMaster.Id, startTime.AddDays(21), RecurrentUpdateType.ThisAndAllFollowing,
+      updateStartTime: startTime.AddDays(21),
+      endTime: startTime.AddDays(21)
+		);
 
     // ACT & ASSERT
-    await Assert.ThrowsAsync<ArgumentException>(() =>
-      _recurrentUpdateService.UpdateRecurrentEvent(updateDto3, _creatorProfile));
+    await Assert.ThrowsAsync<ArgumentException>(() => _recurrentUpdateService.UpdateRecurrentEvent(updateDto3, _creatorProfile));
 
     // start is after end
-    var updateDto4 = new UpdateRecurrentEventRequestDto {
-      UpdateType = RecurrentUpdateType.ThisAndAllFollowing,
-      MasterEventId = master.Id.ToString(),
-      InstanceId = instanceId,
-      StartTime = startTime.AddHours(6),
-      EndTime = startTime.AddHours(5)
-    };
+    var updateDto4 = GetUpdateDto(oldMaster.Id, startTime.AddDays(21), RecurrentUpdateType.ThisAndAllFollowing,
+      updateStartTime: startTime.AddDays(21).AddHours(6),
+      endTime: startTime.AddDays(21).AddHours(5)
+		);
 
     // ACT & ASSERT
-    await Assert.ThrowsAsync<ArgumentException>(() =>
-      _recurrentUpdateService.UpdateRecurrentEvent(updateDto4, _creatorProfile));
+    await Assert.ThrowsAsync<ArgumentException>(() => _recurrentUpdateService.UpdateRecurrentEvent(updateDto4, _creatorProfile));
 
     //start is equal end
-    var updateDto5 = new UpdateRecurrentEventRequestDto {
-      UpdateType = RecurrentUpdateType.ThisAndAllFollowing,
-      MasterEventId = master.Id.ToString(),
-      InstanceId = instanceId,
-      StartTime = startTime.AddHours(5),
-      EndTime = startTime.AddHours(5)
-    };
+    var updateDto5 = GetUpdateDto(oldMaster.Id, startTime.AddDays(21), RecurrentUpdateType.ThisAndAllFollowing,
+      updateStartTime: startTime.AddDays(21).AddHours(5),
+      endTime: startTime.AddDays(21).AddHours(5)
+		);
 
     // ACT & ASSERT
-    await Assert.ThrowsAsync<ArgumentException>(() =>
-      _recurrentUpdateService.UpdateRecurrentEvent(updateDto5, _creatorProfile));
+    await Assert.ThrowsAsync<ArgumentException>(() => _recurrentUpdateService.UpdateRecurrentEvent(updateDto5, _creatorProfile));
 
 
     //start is within less than 5 mins to end
-    var updateDto6 = new UpdateRecurrentEventRequestDto {
-      UpdateType = RecurrentUpdateType.ThisAndAllFollowing,
-      MasterEventId = master.Id.ToString(),
-      InstanceId = instanceId,
-      StartTime = startTime.AddHours(5),
-      EndTime = startTime.AddHours(5).AddMinutes(4)
-    };
+    var updateDto6 = GetUpdateDto(oldMaster.Id, startTime.AddDays(21), RecurrentUpdateType.ThisAndAllFollowing,
+      updateStartTime: startTime.AddDays(21).AddHours(5),
+      endTime: startTime.AddDays(21).AddHours(5).AddMinutes(4)
+		);
 
     // ACT & ASSERT
-    await Assert.ThrowsAsync<ArgumentException>(() =>
-      _recurrentUpdateService.UpdateRecurrentEvent(updateDto6, _creatorProfile));
+    await Assert.ThrowsAsync<ArgumentException>(() => _recurrentUpdateService.UpdateRecurrentEvent(updateDto6, _creatorProfile));
 
     // StartTime is not UTC (e.g., UTC+2)
-    var updateDtoNonUtcStart = new UpdateRecurrentEventRequestDto {
-      UpdateType = RecurrentUpdateType.ThisAndAllFollowing,
-      MasterEventId = master.Id.ToString(),
-      InstanceId = instanceId,
-      StartTime = new DateTimeOffset(startTime.Year, startTime.Month, startTime.Day, startTime.Hour - 1, 0, 0, TimeSpan.FromHours(2)),
-      EndTime = startTime.AddHours(8)
-    };
+    var updateDtoNonUtcStart = GetUpdateDto(oldMaster.Id, startTime.AddDays(21), RecurrentUpdateType.ThisAndAllFollowing,
+      updateStartTime: new DateTimeOffset(startTime.AddDays(21).Year, startTime.AddDays(21).Month, startTime.AddDays(21).Day, startTime.Hour - 1, 0, 0, TimeSpan.FromHours(2)),
+      endTime: startTime.AddHours(8)
+		);
 
-    await Assert.ThrowsAsync<ArgumentException>(() =>
-      _recurrentUpdateService.UpdateRecurrentEvent(updateDtoNonUtcStart, _creatorProfile));
+    await Assert.ThrowsAsync<ArgumentException>(() => _recurrentUpdateService.UpdateRecurrentEvent(updateDtoNonUtcStart, _creatorProfile));
 
     // EndTime is not UTC (e.g., UTC-5)
-    var updateDtoNonUtcEnd = new UpdateRecurrentEventRequestDto {
-      UpdateType = RecurrentUpdateType.ThisAndAllFollowing,
-      MasterEventId = master.Id.ToString(),
-      InstanceId = instanceId,
-      StartTime = startTime,
-      EndTime = new DateTimeOffset(startTime.Year, startTime.Month, startTime.Day, startTime.Hour + 2, 0, 0, TimeSpan.FromHours(-5))
-    };
+    var updateDtoNonUtcEnd = GetUpdateDto(oldMaster.Id, startTime.AddDays(21), RecurrentUpdateType.ThisAndAllFollowing,
+      updateStartTime: startTime.AddDays(21),
+      endTime: new DateTimeOffset(startTime.AddDays(21).Year, startTime.AddDays(21).Month, startTime.AddDays(21).Day, startTime.Hour + 2, 0, 0, TimeSpan.FromHours(-5))
+		);
 
-    await Assert.ThrowsAsync<ArgumentException>(() =>
-      _recurrentUpdateService.UpdateRecurrentEvent(updateDtoNonUtcEnd, _creatorProfile));
+    await Assert.ThrowsAsync<ArgumentException>(() => _recurrentUpdateService.UpdateRecurrentEvent(updateDtoNonUtcEnd, _creatorProfile));
   }
 
   [SkippableFact]
@@ -218,17 +146,11 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     var startTimeUtc = new DateTimeOffset(2026, 7, 5, 12, 0, 0, TimeSpan.Zero);
     var endTimeUtc = startTimeUtc.AddHours(1); // 2026-07-05 13:00:00 UTC (22:00 Local)
 
-    var master = await BuildMasterAsync(
-        "Timezone Boundary Check",
-        "FREQ=WEEKLY;INTERVAL=1",
-        timeZoneId,
-        startTimeUtc,
-        endTimeUtc
-    );
+    var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(timeZone: timeZoneId, start: startTimeUtc, end: endTimeUtc);
 
     // Generate instanceId
     var datePart = startTimeUtc.ToString("yyyyMMddTHHmmssZ");
-    var instanceId = $"{master.Id}_{datePart}";
+    var instanceId = $"{oldMaster.Id}_{datePart}";
 
     // ACT & ASSERT
 
@@ -236,7 +158,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     // Start: Local July 4th 22:00 | End: Local July 4th 23:00
     var updateDto1 = new UpdateRecurrentEventRequestDto {
       UpdateType = RecurrentUpdateType.ThisAndAllFollowing,
-      MasterEventId = master.Id.ToString(),
+      MasterEventId = oldMaster.Id.ToString(),
       InstanceId = instanceId,
       StartTime = new DateTimeOffset(2026, 7, 4, 13, 0, 0, TimeSpan.Zero),
       EndTime = new DateTimeOffset(2026, 7, 4, 14, 0, 0, TimeSpan.Zero)
@@ -248,7 +170,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     // Start: Local July 6th 01:00 | End: Local July 6th 02:00
     var updateDto2 = new UpdateRecurrentEventRequestDto {
       UpdateType = RecurrentUpdateType.ThisAndAllFollowing,
-      MasterEventId = master.Id.ToString(),
+      MasterEventId = oldMaster.Id.ToString(),
       InstanceId = instanceId,
       StartTime = new DateTimeOffset(2026, 7, 5, 16, 0, 0, TimeSpan.Zero),
       EndTime = new DateTimeOffset(2026, 7, 5, 17, 0, 0, TimeSpan.Zero)
@@ -260,7 +182,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     // Start: Local July 5th 23:00 | End: Local July 6th 00:30
     var updateDto3 = new UpdateRecurrentEventRequestDto {
       UpdateType = RecurrentUpdateType.ThisAndAllFollowing,
-      MasterEventId = master.Id.ToString(),
+      MasterEventId = oldMaster.Id.ToString(),
       InstanceId = instanceId,
       StartTime = new DateTimeOffset(2026, 7, 5, 14, 0, 0, TimeSpan.Zero),
       EndTime = new DateTimeOffset(2026, 7, 5, 15, 30, 0, TimeSpan.Zero)
@@ -272,7 +194,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     // Start: Local July 4th 23:00 | End: Local July 5th 01:00
     var updateDto4 = new UpdateRecurrentEventRequestDto {
       UpdateType = RecurrentUpdateType.ThisAndAllFollowing,
-      MasterEventId = master.Id.ToString(),
+      MasterEventId = oldMaster.Id.ToString(),
       InstanceId = instanceId,
       StartTime = new DateTimeOffset(2026, 7, 4, 14, 0, 0, TimeSpan.Zero),
       EndTime = new DateTimeOffset(2026, 7, 4, 16, 0, 0, TimeSpan.Zero)
@@ -284,55 +206,45 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     // Start: Local July 4th 23:00 | End: Local July 6th 01:00
     var updateDto5 = new UpdateRecurrentEventRequestDto {
       UpdateType = RecurrentUpdateType.ThisAndAllFollowing,
-      MasterEventId = master.Id.ToString(),
+      MasterEventId = oldMaster.Id.ToString(),
       InstanceId = instanceId,
       StartTime = new DateTimeOffset(2026, 7, 4, 14, 0, 0, TimeSpan.Zero),
       EndTime = new DateTimeOffset(2026, 7, 5, 16, 0, 0, TimeSpan.Zero)
     };
-    await Assert.ThrowsAsync<ArgumentException>(() =>
-        _recurrentUpdateService.UpdateRecurrentEvent(updateDto5, _creatorProfile));
+    await Assert.ThrowsAsync<ArgumentException>(() => _recurrentUpdateService.UpdateRecurrentEvent(updateDto5, _creatorProfile));
   }
 
   [SkippableFact]
   public async Task UpdateThisAndFollowing_ShouldThrow_WhenTimesUpdatedFromPastEvent() {
-
+    // Start 5 days ago so it is strictly in the past day-wise
+    var startTime = DateTimeOffset.UtcNow.AddDays(-5);
     // Generated
 
     // ARRANGE
-    // Start 5 days ago so it is strictly in the past day-wise
-    var startTime = DateTimeOffset.UtcNow.AddDays(-5);
-
-    var master = await BuildMasterAsync(
-        "Past Standup",
-        "FREQ=DAILY;COUNT=10",
-        "UTC",
-        startTime,
-        startTime.AddHours(1)
-    );
+    var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(rrule: "FREQ=DAILY;COUNT=10", start: startTime, end: startTime.AddHours(1));
 
     // Generate ID for the FIRST instance (from 5 days ago)
     var recurrencyId = startTime.ToString("yyyyMMddTHHmmssZ");
-    var instanceId = $"{master.Id}_{recurrencyId}";
+    var instanceId = $"{oldMaster.Id}_{recurrencyId}";
 
     // Attempting to update the Time from a past instance
     var updateDtoStartTime = new UpdateRecurrentEventRequestDto {
       UpdateType = RecurrentUpdateType.ThisAndAllFollowing,
-      MasterEventId = master.Id.ToString(),
+      MasterEventId = oldMaster.Id.ToString(),
       InstanceId = instanceId,
       StartTime = startTime.AddHours(2),
       EndTime = startTime.AddHours(3)
     };
 
     // ACT & ASSERT
-    await Assert.ThrowsAsync<ArgumentException>(() =>
-        _recurrentUpdateService.UpdateRecurrentEvent(updateDtoStartTime, _creatorProfile));
+    await Assert.ThrowsAsync<ArgumentException>(() => _recurrentUpdateService.UpdateRecurrentEvent(updateDtoStartTime, _creatorProfile));
 
     // Detached
 
     // Detach the first instance from 5 days ago (allowed since we aren't shifting AllTheSequence times yet)
     var detachDto = new UpdateRecurrentEventRequestDto {
       UpdateType = RecurrentUpdateType.ThisInstance,
-      MasterEventId = master.Id.ToString(),
+      MasterEventId = oldMaster.Id.ToString(),
       InstanceId = instanceId,
       Title = "Past Standup (Detached)"
     };
@@ -341,7 +253,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     // Attempt to update Time for AllTheSequence via the past detached instance
     var updateDto = new UpdateRecurrentEventRequestDto {
       UpdateType = RecurrentUpdateType.ThisAndAllFollowing,
-      MasterEventId = master.Id.ToString(),
+      MasterEventId = oldMaster.Id.ToString(),
       InstanceId = detachedResult.Id.ToString(),
       StartTime = startTime.AddHours(2),
       EndTime = startTime.AddHours(3)
@@ -360,30 +272,20 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     // ARRANGE
     var startTime = DateTimeOffset.UtcNow.AddHours(1);
 
-    var master = await BuildMasterAsync(
-        "Weekly Yoga",
-        "FREQ=WEEKLY;INTERVAL=1",
-        "UTC",
-        startTime,
-        startTime.AddHours(1)
-    );
+    var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
     // Generate a valid InstanceId for a FIRST occurrence
     var datePart = startTime.ToString("yyyyMMddTHHmmssZ");
-    var instanceId = $"{master.Id}_{datePart}";
+    var instanceId = $"{oldMaster.Id}_{datePart}";
 
     // Attempting to update the StartTime from first instance
-    var updateDtoStartTime = new UpdateRecurrentEventRequestDto {
-      UpdateType = RecurrentUpdateType.ThisAndAllFollowing,
-      MasterEventId = master.Id.ToString(),
-      InstanceId = instanceId,
-      StartTime = startTime.AddHours(2),
-      EndTime = startTime.AddHours(3)
-    };
+    var updateDtoStartTime = GetUpdateDto(oldMaster.Id, startTime, RecurrentUpdateType.ThisAndAllFollowing,
+      updateStartTime: startTime.AddHours(2),
+      endTime: startTime.AddHours(3)
+		);
 
     // ACT & ASSERT
-    await Assert.ThrowsAsync<ArgumentException>(() =>
-        _recurrentUpdateService.UpdateRecurrentEvent(updateDtoStartTime, _creatorProfile));
+    await Assert.ThrowsAsync<ArgumentException>(() => _recurrentUpdateService.UpdateRecurrentEvent(updateDtoStartTime, _creatorProfile));
 
     // Detached
 
@@ -391,7 +293,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     // Mock a detached instance by detaching it via the service
     var detachDto = new UpdateRecurrentEventRequestDto {
       UpdateType = RecurrentUpdateType.ThisInstance,
-      MasterEventId = master.Id.ToString(),
+      MasterEventId = oldMaster.Id.ToString(),
       InstanceId = instanceId,
       Title = "Weekly Yoga (Detached)"
     };
@@ -401,7 +303,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     // The DTO receives the ObjectId of the detached event, NOT the generated string format
     var updateDto = new UpdateRecurrentEventRequestDto {
       UpdateType = RecurrentUpdateType.ThisAndAllFollowing,
-      MasterEventId = master.Id.ToString(),
+      MasterEventId = oldMaster.Id.ToString(),
       InstanceId = detachedResult.Id.ToString(),
       StartTime = startTime.AddHours(2),
       EndTime = startTime.AddHours(3)
@@ -410,8 +312,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
     // ACT & ASSERT
     // This ensures your service looks up the detached event, extracts its internal RecurrencyInstanceId,
     // realizes it is not the first occurrence, and blocks the date update.
-    await Assert.ThrowsAsync<ArgumentException>(() =>
-        _recurrentUpdateService.UpdateRecurrentEvent(updateDto, _creatorProfile));
+    await Assert.ThrowsAsync<ArgumentException>(() => _recurrentUpdateService.UpdateRecurrentEvent(updateDto, _creatorProfile));
   }
 
   #endregion
@@ -423,25 +324,14 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
   public async Task UpdateThisAndFollowingGeneratedFirstInstance_ShouldThrow() {
     var startTime = DateTimeOffset.UtcNow.AddHours(1);
 
-    var master = await BuildMasterAsync(
-      "Weekly Yoga",
-      "FREQ=WEEKLY;INTERVAL=1",
-      "UTC",
-      startTime,
-      startTime.AddHours(1),
-      description: "Don't forget the mat!"
-    );
+    var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1) );
 
-    var updateDto = GetUpdateDto(
-      master.Id,
-      startTime,
-      RecurrentUpdateType.ThisAndAllFollowing,
+    var updateDto = GetUpdateDto(oldMaster.Id, startTime, RecurrentUpdateType.ThisAndAllFollowing,
       title: "Modified Yoga Session"
     );
 
     // ACT & ASSERT
-    await Assert.ThrowsAsync<ArgumentException>(() =>
-      _recurrentUpdateService.UpdateRecurrentEvent(updateDto, _creatorProfile));
+    await Assert.ThrowsAsync<ArgumentException>(() => _recurrentUpdateService.UpdateRecurrentEvent(updateDto, _creatorProfile));
   }
 
   #endregion
@@ -452,32 +342,14 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
   public async Task UpdateThisAndFollowingGeneratedNthInstance_ShouldSucceed_WithNewTitle() {
     var startTime = DateTimeOffset.UtcNow.AddHours(1);
 
-    var oldMaster = await BuildMasterAsync(
-      "Weekly Yoga",
-      "FREQ=WEEKLY;INTERVAL=1",
-      "UTC",
-      startTime,
-      startTime.AddHours(1),
-      description: "Don't forget the mat!"
-    );
-
-    var oldProfileEvent = await _dbService.RetrieveAsync(
-      CollectionName.ProfileRecurrentEvents,
-      Builders<ProfileRecurrentEvent>.Filter.And(
-        Builders<ProfileRecurrentEvent>.Filter.Eq(pe => pe.EventId, oldMaster.Id),
-        Builders<ProfileRecurrentEvent>.Filter.Eq(pe => pe.ProfileId, _creatorProfile.Id)
-      )
-    );
+    var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
     // Generate other detached events
-    var detachedBefore = await BuildDetachedEvent(startTime.AddDays(14), oldMaster.Id.ToString(), title: "Modified Yoga Session 1");
-    var detachedAfter = await BuildDetachedEvent(startTime.AddDays(28), oldMaster.Id.ToString(), title: "Modified Yoga Session 2", description: "Description 2");
+    var (detachedBefore, profileEventBefore) = await BuildDetachedEvent(startTime.AddDays(14), oldMaster.Id.ToString(), title: "Modified Yoga Session 1");
+    var (detachedAfter, profileEventAfter) = await BuildDetachedEvent(startTime.AddDays(28), oldMaster.Id.ToString(), title: "Modified Yoga Session 2", description: "Description 2");
 
     // ACT
-    var updateDto = GetUpdateDto(
-      oldMaster.Id,
-      startTime.AddDays(21),
-      RecurrentUpdateType.ThisAndAllFollowing,
+    var updateDto = GetUpdateDto(oldMaster.Id, startTime.AddDays(21), RecurrentUpdateType.ThisAndAllFollowing,
       title: "Modified Yoga Session"
     );
     var newMaster = await _recurrentUpdateService.UpdateRecurrentEvent(updateDto, _creatorProfile);
@@ -491,7 +363,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
       startTime.AddDays(21),
       "FREQ=WEEKLY;INTERVAL=1;UNTIL=" + startTime.AddDays(21),
       "Don't forget the mat!",
-      oldProfileEvent,
+      oldMasterProfileEvent,
       oldMaster.TimeZone
     );
 
@@ -504,7 +376,7 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
       oldMaster.RecurrenceEnd,
       "FREQ=WEEKLY;INTERVAL=1;",
       "Don't forget the mat!",
-      oldProfileEvent,
+      oldMasterProfileEvent,
       oldMaster.TimeZone,
       oldMaster.Id
     );
@@ -518,6 +390,8 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
         detachedBefore.StartTime,
         detachedBefore.EndTime,
         detachedBefore.RecurrencyInstanceId!,
+				profileEventBefore.Confirmed,
+				profileEventBefore.Role,
         "Don't forget the mat!"
       )
     );
@@ -527,10 +401,12 @@ public class UpdateThisAndAllFollowingTests(MongoDbFixture fixture) : RecurrentE
       newMaster.Id,
       (
         detachedAfter.Id,
-        detachedAfter.Title,
+        "Modified Yoga Session",
         detachedAfter.StartTime,
         detachedAfter.EndTime,
         detachedAfter.RecurrencyInstanceId!,
+				profileEventAfter.Confirmed,
+				profileEventAfter.Role,
         "Don't forget the mat!"
       )
     );
