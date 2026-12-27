@@ -29,12 +29,14 @@ public class RecurrenceService() {
 		return new DateTimeOffset(localDt, tz.GetUtcOffset(localDt)).ToUniversalTime();
 	}
 
-	public static IEnumerable<DateTimeOffset> GetOccurrencesStartTimes(BaseRecurrentOccurrence master, DateTimeOffset windowStart, DateTimeOffset windowEnd) {
+	public static IEnumerable<DateTimeOffset> GetOccurrencesStartTimes(BaseRecurrentOccurrence master, DateTimeOffset windowStart, DateTimeOffset? windowEnd = null) {
+		windowEnd ??= windowStart.AddSeconds(1);
 		// TODO add count
 		var tz = master.TimeZone;
 		var calendar = CreateCalendar(master);
 
-		var effectiveEnd = master.RecurrenceEnd < windowEnd ? master.RecurrenceEnd : windowEnd;
+
+		var effectiveEnd = master.RecurrenceEnd < windowEnd.Value ? master.RecurrenceEnd : windowEnd.Value;
 
 		return calendar
 			.GetOccurrences(windowStart.ToCalDate(tz))
@@ -111,22 +113,40 @@ public class RecurrenceService() {
 	/// Verifies if a compound ID represents a valid occurrence in the master's sequence.
 	/// Returns the extracted UTC date part (RecurrencyInstanceId) if valid.
 	/// </summary>
-	public static DateTimeOffset CheckIdIsPartOfSequence(string compoundId, BaseRecurrentOccurrence sequenceMaster ) {
-		DateTimeOffset declaredDate;
 
-		try {
-			var parts = compoundId.Split('_');
-			if (parts.Length < 2) throw new Exception();
+	public static (string masterId, DateTimeOffset date) ValidateRecurrenceId(string oldRecurrenceId, string? masterId = null) {
+		if (string.IsNullOrWhiteSpace(oldRecurrenceId))
+			throw new ArgumentException("Invalid empty recurrenceInstanceId.", nameof(oldRecurrenceId));
 
-			declaredDate = DateTimeOffset.ParseExact(parts.Last(), "yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal).TruncateToSeconds();
+		int lastSeparator = oldRecurrenceId.LastIndexOf('_');
+		if (lastSeparator <= 0 || lastSeparator == oldRecurrenceId.Length - 1) throw new ArgumentException("Invalid recurrenceInstanceId.", nameof(oldRecurrenceId));
 
-			var occurenceExists = GetOccurrencesStartTimes(sequenceMaster, declaredDate, declaredDate.AddSeconds(1)).Any(o => o.Equals(declaredDate));
+		string oldMasterId = oldRecurrenceId[..lastSeparator];
+		if (masterId != null && oldMasterId != masterId) throw new ArgumentException("Invalid recurrenceInstanceId's masterId", nameof(oldRecurrenceId));
 
-			if (!occurenceExists) throw new Exception();
-		} catch {
-			throw new ArgumentException("The provided InstanceEventId is not a valid occurrence of this series.");
+		string oldTimestampPart = oldRecurrenceId[(lastSeparator + 1)..];
+
+		if (!DateTimeOffset.TryParseExact(oldTimestampPart, "yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out DateTimeOffset oldOccurrenceTime)) {
+			throw new FormatException($"Invalid recurrence timestamp '{oldTimestampPart}'.");
 		}
-		return declaredDate;
+		return (oldMasterId, oldOccurrenceTime);
+	}
+
+	public static DateTimeOffset CheckIdIsPartOfSequence(string recurrencyId, BaseRecurrentOccurrence sequenceMaster) {
+		var (masterId, date) = ValidateRecurrenceId(recurrencyId, sequenceMaster.Id.ToString());
+		var occurenceExists = GetOccurrencesStartTimes(sequenceMaster, date, date.AddSeconds(1)).Any(o => o == date);
+
+		if (!occurenceExists) throw new ArgumentException("The provided InstanceEventId is not a valid occurrence of this serie");
+
+		return date;
+	}
+
+	public static string GetNewRecurrencyId(string oldRecurrenceId,	DateTimeOffset oldMasterStart, DateTimeOffset newMasterStart,	string? newMasterId = null) {
+		var (masterId, date) = ValidateRecurrenceId(oldRecurrenceId);
+
+		var newOccurrenceUtc = (date + (newMasterStart - oldMasterStart)).ToUniversalTime().ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
+
+		return string.IsNullOrWhiteSpace(newMasterId) ? masterId : newMasterId + "_" + newOccurrenceUtc;
 	}
 
 	/// <summary>

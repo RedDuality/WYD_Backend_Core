@@ -71,7 +71,7 @@ public abstract class RecurrentEventTestBase {
 
 	protected async Task<List<EventProfile>> GetMultipleEventProfiles(string eventId) {
 		return await _dbService.RetrieveMultipleAsync(
-			CollectionName.ProfileEvents,
+			CollectionName.EventProfiles,
 			Builders<EventProfile>.Filter.And(
 				Builders<EventProfile>.Filter.Eq(pe => pe.EventId, new ObjectId(eventId)),
 				Builders<EventProfile>.Filter.Eq(pe => pe.ProfileId, _creatorProfile.Id)
@@ -149,7 +149,7 @@ public abstract class RecurrentEventTestBase {
 
   protected static UpdateRecurrentEventRequestDto GetUpdateDto(
     ObjectId masterId,
-    DateTimeOffset eventStartTime,
+    DateTimeOffset correspondingInstanceStartTime,
     RecurrentUpdateType recurrentUpdateType,
     string? title = null,
     string? description = null,
@@ -157,7 +157,7 @@ public abstract class RecurrentEventTestBase {
     DateTimeOffset? endTime = null,
     string? recurrenceRule = null
   ){
-    var datePart = eventStartTime.ToString("yyyyMMddTHHmmssZ");
+    var datePart = correspondingInstanceStartTime.ToString("yyyyMMddTHHmmssZ");
     var instanceId = $"{masterId}_{datePart}";
 
     var updateDto = new UpdateRecurrentEventRequestDto {
@@ -170,6 +170,33 @@ public abstract class RecurrentEventTestBase {
       EndTime = endTime,
       RecurrenceRule = recurrenceRule
     };
+		//simulates ApiController behaviour
+		Validator.ValidateObject(updateDto, new ValidationContext(updateDto), validateAllProperties: true);
+    return updateDto;
+  }
+
+	  protected static UpdateRecurrentEventRequestDto GetUpdateDto(
+    ObjectId masterId,
+		string eventId,
+    RecurrentUpdateType recurrentUpdateType,
+    string? title = null,
+    string? description = null,
+    DateTimeOffset? updateStartTime = null,
+    DateTimeOffset? endTime = null,
+    string? recurrenceRule = null
+  ){
+
+    var updateDto = new UpdateRecurrentEventRequestDto {
+      UpdateType = recurrentUpdateType,
+      MasterEventId = masterId.ToString(),
+      InstanceId = eventId,
+      Title = title,
+      Description = description,
+      StartTime = updateStartTime,
+      EndTime = endTime,
+      RecurrenceRule = recurrenceRule
+    };
+
 		//simulates ApiController behaviour
 		Validator.ValidateObject(updateDto, new ValidationContext(updateDto), validateAllProperties: true);
     return updateDto;

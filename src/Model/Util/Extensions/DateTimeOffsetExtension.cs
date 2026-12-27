@@ -20,5 +20,10 @@ public static class DateTimeOffsetExtension {
 		public string FormatToSequenceInstanceId() {
 			return value.ToUniversalTime().TruncateToSeconds().ToString("yyyyMMddTHHmmssZ");
 		}
+
+		public bool IsSameDay(DateTimeOffset dto, TimeZoneInfo timeZone)
+    {
+      return TimeZoneInfo.ConvertTime(value, timeZone).Date == TimeZoneInfo.ConvertTime(dto, timeZone).Date;
+    }
 	}
 }

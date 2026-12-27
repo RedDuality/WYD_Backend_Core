@@ -132,6 +132,22 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 		await Assert.ThrowsAsync<ValidationException>(() => BuildDetachedEvent(startTime, ObjectId.GenerateNewId().ToString(), updateStartTime: startTime.AddHours(5), endTime: startTime.AddHours(5).AddMinutes(4)));
 	}
 
+	[SkippableFact]
+	public async Task UpdateDetachedFirstInstance_ShouldThrow_WithOldInstanceId() {
+		var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
+
+		var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
+
+		await BuildDetachedEvent(startTime, oldMaster.Id.ToString(), "Created Yoga Session");
+
+		var updateDto = GetUpdateDto(oldMaster.Id, startTime, RecurrentUpdateType.ThisInstance,
+      title: "Modified Yoga Session"
+    );
+
+		// ACT
+		await Assert.ThrowsAsync<ArgumentException>(() => _recurrentUpdateService.UpdateSingleInstance(updateDto, _creatorProfile));
+	}
+
 	#endregion
 
 	#region Current generated
@@ -264,7 +280,7 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 			oldMaster.Id.ToString(),
 			(
 				detachedEvent.Id,
-				"Modified Yoga Session",
+				"Weekly Yoga",
 				oldMaster.StartTime.AddDays(14),
 				oldMaster.EndTime.AddDays(14),
 				detachedEvent.RecurrencyInstanceId!,
@@ -291,7 +307,7 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 				detachedEvent.Id,
 				"Weekly Yoga",
 				oldMaster.StartTime.AddDays(14).AddHours(4),
-				oldMaster.EndTime.AddDays(14).AddHours(5),
+				oldMaster.EndTime.AddDays(14).AddHours(4),
 				detachedEvent.RecurrencyInstanceId!,
 				oldMasterProfileEvent.Confirmed,
 				oldMasterProfileEvent.Role,
@@ -321,12 +337,9 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 
 		var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
-		await BuildDetachedEvent(startTime, oldMaster.Id.ToString(), "Created Yoga Session");
+		var (previousEvent, profileEvent) = await BuildDetachedEvent(startTime, oldMaster.Id.ToString(), "Created Yoga Session");
 
-		var updateDto = GetUpdateDto(
-      oldMaster.Id,
-      startTime,
-      RecurrentUpdateType.ThisInstance,
+		var updateDto = GetUpdateDto(oldMaster.Id, previousEvent.Id, RecurrentUpdateType.ThisInstance,
       title: "Modified Yoga Session"
     );
 
@@ -355,12 +368,9 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 
 		var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
-		await BuildDetachedEvent(startTime, oldMaster.Id.ToString(), "Created Yoga Session");
+		var (previousEvent, profileEvent) = await BuildDetachedEvent(startTime, oldMaster.Id.ToString(), "Created Yoga Session");
 
-		var updateDto = GetUpdateDto(
-      oldMaster.Id,
-      startTime,
-      RecurrentUpdateType.ThisInstance,
+		var updateDto = GetUpdateDto(oldMaster.Id, previousEvent.Id, RecurrentUpdateType.ThisInstance,
       description: "Bring your own mat today!"
     );
 
@@ -372,7 +382,7 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 			oldMaster.Id.ToString(),
 			(
 				detachedEvent.Id,
-			  "Weekly Yoga",
+			  "Created Yoga Session",
 				oldMaster.StartTime,
 				oldMaster.EndTime,
 				detachedEvent.RecurrencyInstanceId!,
@@ -389,12 +399,9 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 
 		var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
-		await BuildDetachedEvent(startTime, oldMaster.Id.ToString(), "Both time update");
+		var (previousEvent, profileEvent) = await BuildDetachedEvent(startTime, oldMaster.Id.ToString(), "Both time update");
 
-		var updateDto = GetUpdateDto(
-      oldMaster.Id,
-      startTime,
-      RecurrentUpdateType.ThisInstance,
+		var updateDto = GetUpdateDto(oldMaster.Id, previousEvent.Id, RecurrentUpdateType.ThisInstance,
 			updateStartTime: startTime.AddHours(4),
 			endTime: startTime.AddHours(5)
     );
@@ -437,7 +444,7 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 
 		var(previousEvent, profileEvent) = await BuildDetachedEvent(startTime.AddDays(14), oldMaster.Id.ToString(), "Created Yoga Session");
 
-		var updateDto = GetUpdateDto(oldMaster.Id, startTime, RecurrentUpdateType.ThisInstance,
+		var updateDto = GetUpdateDto(oldMaster.Id, previousEvent.Id, RecurrentUpdateType.ThisInstance,
       title: "Modified Yoga Session"
     );
 
@@ -468,7 +475,7 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 
 		var(previousEvent, profileEvent) = await BuildDetachedEvent(startTime.AddDays(14), oldMaster.Id.ToString(), "Created Yoga Session");
 
-		var updateDto = GetUpdateDto(oldMaster.Id, startTime, RecurrentUpdateType.ThisInstance,
+		var updateDto = GetUpdateDto(oldMaster.Id, previousEvent.Id, RecurrentUpdateType.ThisInstance,
       description: "Bring your own mat today!"
     );
 
@@ -479,7 +486,7 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 			oldMaster.Id.ToString(),
 			(
 				detachedEvent.Id,
-				"Weekly Yoga",
+				"Created Yoga Session",
 				startTime.AddDays(14),
 				startTime.AddDays(14).AddHours(1),
 				previousEvent.RecurrencyInstanceId!,
@@ -498,7 +505,7 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 
 		var(previousEvent, profileEvent) = await BuildDetachedEvent(startTime.AddDays(14), oldMaster.Id.ToString(), "Created Yoga Session");
 
-		var updateDto = GetUpdateDto(oldMaster.Id, startTime, RecurrentUpdateType.ThisInstance,
+		var updateDto = GetUpdateDto(oldMaster.Id, previousEvent.Id, RecurrentUpdateType.ThisInstance,
       updateStartTime: startTime.AddDays(14).AddHours(4),
 			endTime: startTime.AddDays(14).AddHours(5)
     );
@@ -511,7 +518,7 @@ public class UpdateSingleTests(MongoDbFixture fixture) : RecurrentEventTestBase(
 			oldMaster.Id.ToString(),
 			(
 				detachedEvent.Id,
-			  "Both time update",
+			  "Created Yoga Session",
 				startTime.AddDays(14).AddHours(4),
 				startTime.AddDays(14).AddHours(5),
 				previousEvent.RecurrencyInstanceId!,

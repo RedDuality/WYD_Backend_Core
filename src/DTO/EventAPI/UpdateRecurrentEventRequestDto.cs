@@ -37,7 +37,7 @@ public class UpdateRecurrentEventRequestDto : IValidatableObject{
   }
 
   #region validate
-
+	//automatically called on instantiation
 	public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) {
 		if(Title == null && Description == null && RecurrenceRule == null && !StartTime.HasValue && !EndTime.HasValue){
 			yield return new ValidationResult("No updates were made");
@@ -71,32 +71,5 @@ public class UpdateRecurrentEventRequestDto : IValidatableObject{
 			yield return new ValidationResult("Event must be at least 5 minutes long", [nameof(EndTime)]);
 		}
 	}
-
-	public void ValidateNoUpdatesWereMade(RecurrentEvent master, EventDetails masterDetails) {
-    if(
-      (Title == null || Title == master.Title) &&
-      (Description == null || Description == masterDetails.Description) &&
-      (RecurrenceRule == null || RecurrenceRule == master.RecurrenceRule) &&
-      !HasDatesChanged(master)
-    )
-    throw new ArgumentException("No updates were made");
-  }
-
-  private bool HasDatesChanged(RecurrentEvent master) {
-    if(IsDetachedInstance())
-      return StartTime.HasValue && EndTime.HasValue;
-
-    int lastUnderscoreIndex = InstanceId.LastIndexOf('_');
-    if(lastUnderscoreIndex < 0)
-      throw new ArgumentException("InstanceId is malformed");
-    DateTimeOffset generatedStartTime = DateTimeOffset.ParseExact(InstanceId[(lastUnderscoreIndex + 1)..], "yyyyMMdd'T'HHmmssZ", CultureInfo.InvariantCulture).TruncateToSeconds();
-    DateTimeOffset generatedEndTime = generatedStartTime.Add(master.EndTime.Subtract(master.StartTime));
-
-    bool startTimeChanged = StartTime.HasValue && StartTime.Value.ToUnixTimeSeconds() != generatedStartTime.ToUnixTimeSeconds();
-    bool endTimeChanged = EndTime.HasValue && EndTime.Value.ToUnixTimeSeconds() != generatedEndTime.ToUnixTimeSeconds();
-
-    return startTimeChanged || endTimeChanged;
-  }
-
   #endregion
 }

@@ -51,7 +51,7 @@ public class EventService(
 		return sharedProfileIds;
 	}
 
-	public async Task<(Event, EventDetails, ProfileEvent)> CreateEvent(
+	public async Task<(Event newEvent, EventDetails details, ProfileEvent profileEvent)> CreateEvent(
 		Event ev,
 		Profile creatorProfile,
 		HashSet<ObjectId> otherProfilesIds,
@@ -160,9 +160,7 @@ public class EventService(
 		return returnDto;
 	}
 
-	public async Task<(Event Event, EventDetails? Details)> UpdateEvent(
-			UpdateEventRequestDto updateDto,
-			IClientSessionHandle session) {
+	public async Task<(Event Event, EventDetails? Details)> UpdateEvent(UpdateEventRequestDto updateDto, IClientSessionHandle session) {
 		Event? ev;
 		EventDetails? details = null;
 
@@ -172,10 +170,7 @@ public class EventService(
 			var combinedUpdate = Builders<Event>.Update.Combine(updates);
 			ev = await dbService.FindOneByIdAndUpdateAsync(eventCollection, new ObjectId(updateDto.EventId), combinedUpdate, session);
 
-			var propagationMessage = new QueueMessage<EventPayload>(
-				MessageType.eventUpdate,
-				new(ev, EventUpdateType.update)
-			);
+			var propagationMessage = new QueueMessage<EventPayload>(MessageType.eventUpdate, new(ev, EventUpdateType.update));
 			await messageService.SendPropagationMessageAsync(propagationMessage);
 		} else
 			ev = await dbService.RetrieveByIdAsync<Event>(eventCollection, updateDto.EventId);

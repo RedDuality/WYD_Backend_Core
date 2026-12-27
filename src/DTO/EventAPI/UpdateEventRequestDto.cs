@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using Core.Model.Util.Extensions;
 
 namespace Core.DTO.EventAPI;
@@ -10,7 +11,8 @@ public class UpdateEventRequestDto : IValidatableObject {
 	public string? Description { get; set; }
 	public DateTimeOffset? StartTime { get; set => field = value?.ToUniversalTime().TruncateToSeconds(); }
 	public DateTimeOffset? EndTime { get; set => field = value?.ToUniversalTime().TruncateToSeconds(); }
-
+	[JsonIgnore]
+	public string? RecurrencyInstanceId { get; set; }
 
 	// Parameterless constructor for deserialization
 	public UpdateEventRequestDto() { }

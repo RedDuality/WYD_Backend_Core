@@ -37,7 +37,6 @@ public class RetrieveEventResponseDto(Event Ev) {
       EventDetails = new RetrieveEventDetailsResponseDto(details);
     if (profileEventDtos != null)
       ProfileEvents = profileEventDtos;
-
   }
 
 }

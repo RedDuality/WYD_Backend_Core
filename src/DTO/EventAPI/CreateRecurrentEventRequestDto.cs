@@ -19,9 +19,9 @@ public class CreateRecurrentEventRequestDto : IValidatableObject {
   [Required]
 	public required string TimeZone { get; set; }
 	[Required]
-  public required DateTimeOffset CacheIntervalStart { get; set; }
+  public required DateTimeOffset CacheIntervalStart { get; set => field = value.ToUniversalTime().TruncateToSeconds(); }
   [Required]
-	public required DateTimeOffset CacheIntervalEnd { get; set; }
+	public required DateTimeOffset CacheIntervalEnd { get; set => field = value.ToUniversalTime().TruncateToSeconds(); }
 
   // Parameterless constructor for deserialization
   public CreateRecurrentEventRequestDto() { }
