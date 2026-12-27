@@ -9,6 +9,7 @@ using MongoDB.Bson;
 using MongoDB.Driver;
 using Core.Model.Events.Recurrence;
 using Amazon.S3.Model;
+using Core.Model.Util.Extensions;
 
 namespace Core.Tests.Services.Events.Recurrence;
 
@@ -34,7 +35,7 @@ public class UpdateAllSequenceTests(MongoDbFixture fixture) : RecurrentEventTest
   [SkippableFact]
   public async Task UpdateAllTheSequence_ShouldThrow_NoUpdatesWereMade() {
     // ARRANGE
-    var startTime = DateTimeOffset.UtcNow.AddHours(1);
+    var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
     var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
@@ -199,7 +200,7 @@ public class UpdateAllSequenceTests(MongoDbFixture fixture) : RecurrentEventTest
     // Generated
 
     // ARRANGE
-    var startTime = DateTimeOffset.UtcNow.AddHours(1);
+    var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
     var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
@@ -257,7 +258,7 @@ public class UpdateAllSequenceTests(MongoDbFixture fixture) : RecurrentEventTest
 
   [SkippableFact]
   public async Task UpdateAllTheSequenceGeneratedFirstInstance_ShouldSucceed_WithNewTitle() {
-    var startTime = DateTimeOffset.UtcNow.AddHours(1);
+    var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
     var (oldMaster,oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
@@ -316,7 +317,7 @@ public class UpdateAllSequenceTests(MongoDbFixture fixture) : RecurrentEventTest
 
   [SkippableFact]
   public async Task UpdateAllTheSequenceGeneratedFirstInstance_ShouldSucceed_WithNewDescription() {
-    var startTime = DateTimeOffset.UtcNow.AddHours(1);
+    var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
     var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end:	startTime.AddHours(1) );
 
@@ -341,8 +342,7 @@ public class UpdateAllSequenceTests(MongoDbFixture fixture) : RecurrentEventTest
 			oldMaster.RecurrenceRule,
 			"Bring your own mat today!",
 			oldMasterProfileEvent,
-			oldMaster.TimeZone,
-			null
+			oldMaster.TimeZone
 		);
 
     // ASSERT: DetachedInstances
@@ -373,7 +373,7 @@ public class UpdateAllSequenceTests(MongoDbFixture fixture) : RecurrentEventTest
 
   [SkippableFact]
   public async Task UpdateAllTheSequenceGeneratedFirstInstance_ShouldSucceed_WithBothTimeUpdate() {
-    var startTime = DateTimeOffset.UtcNow.AddHours(1);
+    var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
     var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end:	startTime.AddHours(1));
 
@@ -433,7 +433,7 @@ public class UpdateAllSequenceTests(MongoDbFixture fixture) : RecurrentEventTest
   #region n-th instance
   [SkippableFact]
   public async Task UpdateAllTheSequenceGeneratedNthInstance_ShouldSucceed_WithNewTitle() {
-    var startTime = DateTimeOffset.UtcNow.AddHours(1);
+    var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
     var(oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
@@ -458,8 +458,7 @@ public class UpdateAllSequenceTests(MongoDbFixture fixture) : RecurrentEventTest
 			oldMaster.RecurrenceRule,
 			"Don't forget the mat!",
 			oldMasterProfileEvent,
-			oldMaster.TimeZone,
-			oldMaster.Id
+			oldMaster.TimeZone
 		);
 
     // ASSERT: DetachedInstances
@@ -490,7 +489,7 @@ public class UpdateAllSequenceTests(MongoDbFixture fixture) : RecurrentEventTest
 
   [SkippableFact]
   public async Task UpdateAllTheSequenceGeneratedNthInstance_ShouldSucceed_WithNewDescription() {
-    var startTime = DateTimeOffset.UtcNow.AddHours(1);
+    var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
     var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
@@ -514,12 +513,11 @@ public class UpdateAllSequenceTests(MongoDbFixture fixture) : RecurrentEventTest
 			"Weekly Yoga",
 			startTime,
 			1,
-			oldMaster.StartTime,
+			oldMaster.RecurrenceEnd,
 			oldMaster.RecurrenceRule,
 			"Bring your own mat today!",
 			oldMasterProfileEvent,
-			oldMaster.TimeZone,
-			oldMaster.Id
+			oldMaster.TimeZone
 		);
 
 		await AssertDetachedInstancesAndCollection(
@@ -559,7 +557,7 @@ public class UpdateAllSequenceTests(MongoDbFixture fixture) : RecurrentEventTest
 
   [SkippableFact]
   public async Task UpdateAllTheSequenceDetachedFirstInstance_ShouldSucceed_WithNewTitle() {
-    var startTime = DateTimeOffset.UtcNow.AddHours(1);
+    var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
     var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start:	startTime, end:startTime.AddHours(1));
 
@@ -587,8 +585,7 @@ public class UpdateAllSequenceTests(MongoDbFixture fixture) : RecurrentEventTest
 			oldMaster.RecurrenceRule,
 			"Don't forget the mat!",
 			oldMasterProfileEvent,
-			oldMaster.TimeZone,
-			oldMaster.Id
+			oldMaster.TimeZone
 		);
 
     // ASSERT: Event
@@ -622,14 +619,14 @@ public class UpdateAllSequenceTests(MongoDbFixture fixture) : RecurrentEventTest
 				detached2.RecurrencyInstanceId!,
 				profileEvent2.Confirmed,
 				profileEvent2.Role,
-				"Don't forget the mat!"
+				"Description 2"
 			)
 		);
   }
 
   [SkippableFact]
   public async Task UpdateAllTheSequenceDetachedFirstInstance_ShouldSucceed_WithNewDescription() {
-    var startTime = DateTimeOffset.UtcNow.AddHours(1);
+    var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
     var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
@@ -656,8 +653,7 @@ public class UpdateAllSequenceTests(MongoDbFixture fixture) : RecurrentEventTest
 			oldMaster.RecurrenceRule,
 			"Bring your own mat today!",
 			oldMasterProfileEvent,
-			oldMaster.TimeZone,
-			oldMaster.Id
+			oldMaster.TimeZone
 		);
 
     // ASSERT: Event
@@ -698,7 +694,7 @@ public class UpdateAllSequenceTests(MongoDbFixture fixture) : RecurrentEventTest
 
   [SkippableFact]
   public async Task UpdateAllTheSequenceDetachedFirstInstance_ShouldSucceed_WithBothTimeUpdate() {
-    var startTime = DateTimeOffset.UtcNow.AddHours(1);
+    var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
     var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
@@ -726,8 +722,7 @@ public class UpdateAllSequenceTests(MongoDbFixture fixture) : RecurrentEventTest
 			oldMaster.RecurrenceRule,
 			"Don't forget the mat!",
 			oldMasterProfileEvent,
-			oldMaster.TimeZone,
-			oldMaster.Id
+			oldMaster.TimeZone
 		);
 
 		await AssertDetachedInstancesAndCollection(
@@ -771,7 +766,7 @@ public class UpdateAllSequenceTests(MongoDbFixture fixture) : RecurrentEventTest
 
   [SkippableFact]
   public async Task UpdateAllTheSequenceDetachedNthInstance_ShouldSucceed_WithNewTitle() {
-    var startTime = DateTimeOffset.UtcNow.AddHours(1);
+    var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
     var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end:  startTime.AddHours(1));
 
@@ -798,8 +793,7 @@ public class UpdateAllSequenceTests(MongoDbFixture fixture) : RecurrentEventTest
 			oldMaster.RecurrenceRule,
 			"Don't forget the mat!",
 			oldMasterProfileEvent,
-			oldMaster.TimeZone,
-			oldMaster.Id
+			oldMaster.TimeZone
 		);
 
     // ASSERT: The Event document
@@ -840,7 +834,7 @@ public class UpdateAllSequenceTests(MongoDbFixture fixture) : RecurrentEventTest
 
   [SkippableFact]
   public async Task UpdateAllTheSequenceDetachedNthInstance_ShouldSucceed_WithNewDescription() {
-    var startTime = DateTimeOffset.UtcNow.AddHours(1);
+    var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
     var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
@@ -868,8 +862,7 @@ public class UpdateAllSequenceTests(MongoDbFixture fixture) : RecurrentEventTest
 			oldMaster.RecurrenceRule,
 			"Bring your own mat today!",
 			oldMasterProfileEvent,
-			oldMaster.TimeZone,
-			oldMaster.Id
+			oldMaster.TimeZone
 		);
 
     // ASSERT: Detached's EventDetails
@@ -942,7 +935,7 @@ public class UpdateAllSequenceTests(MongoDbFixture fixture) : RecurrentEventTest
 
   [SkippableFact]
   public async Task UpdateAllTheSequence_ShouldThrow_WhenRecurrenceRuleFromNonFirstInstance() {
-    var startTime = DateTimeOffset.UtcNow.AddHours(1);
+    var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
     var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
@@ -969,7 +962,7 @@ public class UpdateAllSequenceTests(MongoDbFixture fixture) : RecurrentEventTest
 
   [SkippableFact]
   public async Task UpdateAllTheSequence_ShouldSucceed_WithRecurrencyRuleUntilUpdate() {
-    var startTime = DateTimeOffset.UtcNow.AddHours(1);
+    var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
     var recurrenceEnd = startTime.AddDays(21);
 
     var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
@@ -995,8 +988,7 @@ public class UpdateAllSequenceTests(MongoDbFixture fixture) : RecurrentEventTest
 			$"FREQ=WEEKLY;INTERVAL=1;UNTIL={recurrenceEnd:yyyyMMdd'T'HHmmss'Z'}",
 			"Don't forget the mat!",
 			oldMasterProfileEvent,
-			oldMaster.TimeZone,
-			oldMaster.Id
+			oldMaster.TimeZone
 		);
 
     // ASSERT: DetachedInstances Collection
@@ -1021,7 +1013,7 @@ public class UpdateAllSequenceTests(MongoDbFixture fixture) : RecurrentEventTest
   [SkippableFact]
   public async Task UpdateAllTheSequence_ShouldSucceed_WithRecurrencyRuleHeavyUpdate() {
 
-    var startTime = DateTimeOffset.UtcNow.AddHours(1);
+    var startTime = DateTimeOffset.UtcNow.AddHours(1).TruncateToSeconds();
 
     var (oldMaster, oldMasterProfileEvent) = await BuildMasterAsync(start: startTime, end: startTime.AddHours(1));
 
@@ -1056,8 +1048,7 @@ public class UpdateAllSequenceTests(MongoDbFixture fixture) : RecurrentEventTest
 			"FREQ=WEEKLY;INTERVAL=2",
 			"Don't forget the mat!",
 			oldMasterProfileEvent,
-			oldMaster.TimeZone,
-			oldMaster.Id
+			oldMaster.TimeZone
 		);
 
     // ASSERT: detached has beed deleted
